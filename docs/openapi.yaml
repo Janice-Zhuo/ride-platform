@@ -1,0 +1,195 @@
+openapi: 3.0.3
+info:
+  title: 网约车平台模块接口
+  version: 0.1.0
+  description: 评审草案，覆盖管理端的车辆绑定、解绑，以及订单模块向车队模块查询派单候选。
+tags:
+  - name: Fleet
+    description: 管理端 → 网关 → 车队服务
+  - name: InternalDispatch
+    description: ride-service → fleet-service，服务间调用
+security:
+  - bearerAuth: []
+paths:
+  /internal/fleet/dispatch-candidates/search:
+    post:
+      tags: [InternalDispatch]
+      operationId: searchDispatchCandidates
+      summary: 按上车点查询可派单司机
+      description: 调用方传服务间 Bearer 凭证。返回同城、在线、当前可接单、有已绑定车辆且在半径内的司机。按距离升序排列，同距离按 driverId 字符串升序。无候选时返回空数组。查询不占用司机。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DispatchCandidateQuery'
+            example: {cityId: '610100', pickup: {latitude: 34.25, longitude: 108.95}, radiusMeters: 1000, limit: 10}
+      responses:
+        '200':
+          description: 返回候选列表，最多 limit 项
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidates]
+                properties:
+                  candidates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DispatchCandidate'
+              examples:
+                found:
+                  value: {candidates: [{driverId: '101', vehicleId: '501', distanceMeters: 125}]}
+                empty:
+                  value: {candidates: []}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /dev-api/driver-car/bind:
+    put:
+      tags: [Fleet]
+      operationId: bindDriverVehicle
+      summary: 绑定司机与车辆
+      description: 需要管理端车辆绑定权限。同一车辆只能绑定给一名司机。重复绑定同一对 ID 返回已有关系。冲突时保留原绑定。
+      requestBody:
+        $ref: '#/components/requestBodies/DriverVehiclePair'
+      responses:
+        '200':
+          description: 绑定成功，返回当前绑定关系
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverVehiclePair'
+              example: {driverId: '101', vehicleId: '501'}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ResourceNotFound'
+        '409':
+          description: 车辆已绑定其他司机
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: VEHICLE_ALREADY_BOUND}
+  /dev-api/driver-car/unbind:
+    put:
+      tags: [Fleet]
+      operationId: unbindDriverVehicle
+      summary: 解除司机与车辆的绑定
+      description: 需要管理端车辆绑定权限。仅解除请求中指定的绑定。车辆已绑定给其他司机时保留原绑定。
+      requestBody:
+        $ref: '#/components/requestBodies/DriverVehiclePair'
+      responses:
+        '204':
+          description: 指定绑定已解除，响应体为空
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 司机或车辆不存在，或者车辆当前未绑定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              examples:
+                missingResource:
+                  value: {code: RESOURCE_NOT_FOUND}
+                missingBinding:
+                  value: {code: BINDING_NOT_FOUND}
+        '409':
+          description: 车辆绑定的司机与请求中的司机不同
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example: {code: VEHICLE_BINDING_MISMATCH}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  requestBodies:
+    DriverVehiclePair:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DriverVehiclePair'
+          example: {driverId: '101', vehicleId: '501'}
+  schemas:
+    DispatchCandidateQuery:
+      type: object
+      required: [cityId, pickup, radiusMeters, limit]
+      properties:
+        cityId:
+          type: string
+          minLength: 1
+        pickup:
+          type: object
+          description: WGS84 十进制度坐标
+          required: [latitude, longitude]
+          properties:
+            latitude: {type: number, minimum: -90, maximum: 90}
+            longitude: {type: number, minimum: -180, maximum: 180}
+        radiusMeters: {type: integer, minimum: 1}
+        limit: {type: integer, minimum: 1}
+    DispatchCandidate:
+      type: object
+      required: [driverId, vehicleId, distanceMeters]
+      properties:
+        driverId: {type: string, minLength: 1}
+        vehicleId: {type: string, minLength: 1}
+        distanceMeters:
+          type: number
+          minimum: 0
+          description: 与上车点的直线距离，单位米
+    DriverVehiclePair:
+      type: object
+      required: [driverId, vehicleId]
+      properties:
+        driverId:
+          type: string
+          minLength: 1
+          description: 司机 ID，按字符串传递
+        vehicleId:
+          type: string
+          minLength: 1
+          description: 车辆 ID，按字符串传递
+    ApiError:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          description: 供调用方判断的业务错误码
+  responses:
+    InvalidRequest:
+      description: 请求体缺少必填字段，或者字段类型或取值不符合约定
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {code: INVALID_REQUEST}
+    Unauthenticated:
+      description: 缺少有效的身份凭证
+    Forbidden:
+      description: 当前身份缺少此接口所需权限
+    ResourceNotFound:
+      description: 司机或车辆不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example: {code: RESOURCE_NOT_FOUND}
