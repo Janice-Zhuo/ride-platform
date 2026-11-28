@@ -1,0 +1,67 @@
+name: Ride platform CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and gateway smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+      - name: Build and test the Maven reactor
+        run: mvn --batch-mode --no-transfer-progress -f backend/pom.xml clean verify
+      - name: Exercise gateway routing to ride service
+        run: bash scripts/check-gateway.sh
+
+  frontend:
+    name: Admin build and mobile source checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: admin-web
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: admin-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run check:mobile
+
+  merge-gate:
+    name: Merge gate
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: ${{ always() }}
+    steps:
+      - name: Require both jobs to succeed
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+        run: |
+          printf 'Backend: %s\nFrontend: %s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT"
+          test "$BACKEND_RESULT" = success && test "$FRONTEND_RESULT" = success

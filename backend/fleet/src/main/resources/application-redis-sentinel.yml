@@ -1,0 +1,8 @@
+spring:
+  data:
+    redis:
+      password: ${REDIS_PASSWORD:}
+      sentinel:
+        master: ${REDIS_SENTINEL_MASTER:ride-redis}
+        nodes: ${REDIS_SENTINEL_NODES}
+        password: ${REDIS_SENTINEL_PASSWORD:}
