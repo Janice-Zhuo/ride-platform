@@ -19,7 +19,7 @@
 1. 在项目根目录运行 `mvn -f backend/pom.xml package`。
 2. 分别用 `java -jar backend/gateway/target/gateway-service-0.1.0-SNAPSHOT.jar` 和其他模块各自的 JAR 启动进程。
 3. 访问 `http://localhost:8080/api/ride` 检查网关路由，或访问各服务的 `/actuator/health`。
-4. 在 `admin-web` 运行 `npm install` 和 `npm run dev`，界面可检查各业务服务连接。`npm run build` 生成静态文件。
+4. 在 `admin-web` 运行 `npm ci` 和 `npm run dev`，运营后台经网关调用业务接口。`npm run build` 生成静态文件。也可以运行 `npm run dev:demo`，使用模拟数据独立操作后台。
 5. 用 HBuilderX 打开 `mobile-app` 并运行到 Android 模拟器或设备。生成正式 APK 时配置 DCloud AppID、应用包名与签名。
 
 基础联调默认网关走本地固定地址，MySQL 数据源自动配置禁用。接入 Nacos 时设置 `NACOS_ENABLED=true`、`NACOS_ADDR` 与认证环境变量，并将网关的 `IDENTITY_SERVICE_URI` 等变量改为 `lb://identity-service` 等服务名。注册可按服务独立启用。
@@ -27,6 +27,14 @@
 本地可选中间件通过 `docker compose -f deploy/compose.dev.yml up -d` 启动。先设置 `MYSQL_ROOT_PASSWORD` 和 Nacos 的三个认证变量（`NACOS_AUTH_TOKEN`、`NACOS_AUTH_IDENTITY_KEY`、`NACOS_AUTH_IDENTITY_VALUE`）。Nacos Token 按官方要求使用足够长度的随机密钥并进行 Base64 编码。初始化 SQL 在 MySQL 首次创建数据卷时执行。
 
 数据服务默认使用 `local` profile。启用 MySQL 时，用 `SPRING_PROFILES_ACTIVE=mysql` 和 `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` 配置每个服务的 JDBC 连接。骑行服务使用 `ride_core`，用户、司机车辆和运营服务使用 `ride_operations`。同时接入 Redis Sentinel 时，identity 和 fleet 可追加 `redis-sentinel` profile，设置 `REDIS_SENTINEL_NODES` 为逗号分隔的 host:port，并设置对应密码。
+
+## 运营管理后台
+
+从 `admin-web` 运行 `npm run dev:demo` 后，点击登录页的「运营管理员」，获取验证码并登录。演示邮箱为 `admin@demo.test`，验证码为 `246810`。也可用 `fleet@demo.test` 验证仅开放车队菜单的权限场景。演示数据在页面重新加载时重置，会话保留在当前标签页。
+
+实际联调使用 `npm run dev`。管理员认证依据当前 ID1–ID3、ID5 邮件验证码契约。前端菜单权限使用 `admin:fleet`、`admin:orders`、`admin:operations`，接入时由身份服务在 `Profile.permissions` 返回约定值。后台业务路径见[接口及验收清单](docs/branch-interfaces.md#前端分支的调用契约)。绑车、解绑还需要网关提供 `/dev-api/driver-car/bind`、`/dev-api/driver-car/unbind` 转发。
+
+使用 `npm run test:admin` 运行后台验收相关的本地回归测试。
 
 ## 业务代码边界
 
@@ -96,7 +104,7 @@ mvn -f backend/pom.xml -pl fleet -Pcontract-tests "-Dit.test=FleetDispatchCandid
 将 `ride-platform` 作为 GitHub 仓库根目录。流水线在针对 `main` 的拉取请求、合并队列及 `main` 推送时运行，也支持手动触发。
 
 - 后端执行 `mvn -f backend/pom.xml clean verify`，运行订单状态与拼车边界测试。随后在临时端口启动真实网关和骑行业务服务，验证 `/api/ride` 能正确转发。
-- 前端在 `admin-web` 执行 `npm ci`、`npm run build` 和 `npm run check:mobile`。移动端检查 manifest、页面注册和 Vue 源码，APK 构建仍由 HBuilderX 完成。
+- 前端在 `admin-web` 执行 `npm ci`、`npm run test:admin`、`npm run build` 和 `npm run check:mobile`。移动端检查 manifest、页面注册和 Vue 源码，APK 构建仍由 HBuilderX 完成。
 - 为 `main` 设置分支规则，要求通过拉取请求合并，并把 GitHub Actions 的 `Merge gate` 设为必需状态检查。待首次工作流运行后即可选择该检查。若主分支名称不同，更新工作流中对应分支。
 
 当前流水线的交付步骤为合并后重新测试和构建。部署地址、凭据及发布流程由部署环境决定。
