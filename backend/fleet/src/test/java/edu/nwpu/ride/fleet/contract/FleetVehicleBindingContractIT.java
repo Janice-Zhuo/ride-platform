@@ -46,6 +46,7 @@ class FleetVehicleBindingContractIT {
         expectBound(driverA);
         http.expectError(http.send("PUT", BIND, driverB, token), 409, "VEHICLE_ALREADY_BOUND");
         http.expectError(http.send("PUT", UNBIND, driverB, token), 409, "VEHICLE_BINDING_MISMATCH");
+        expectBound(driverA);
         expectUnbound(driverA);
         http.expectError(http.send("PUT", UNBIND, driverA, token), 404, "BINDING_NOT_FOUND");
         expectBound(driverB);
