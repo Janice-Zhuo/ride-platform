@@ -12,3 +12,5 @@
 | AC-10c 司机主动取消 | 司机已接预约，达到迟到条件以前主动取消。 | 系统立即启动改派，乘客无需先执行取消。 |
 
 提前派单、禁接和迟到的具体时点采用评审确认后的配置，09:40 仅用于示例路线。
+
+`RideSoloDispatchContractTest` 的拒单改派用例需要 `CONTRACT_PENDING_SOLO_ORDER_ID` 对应一笔正向 `CONTRACT_DRIVER_TOKEN` 名下司机发单的独享订单，订单属于 `CONTRACT_PASSENGER_TOKEN`。将 `CONTRACT_NEXT_DRIVER_ID` 和 `CONTRACT_NEXT_DRIVER_TOKEN` 配置为唯一的下一位候选司机，并保证派单有效期足够完成测试。用例会实际拒单和接单，重跑前重置夹具。预约禁接和迟到改派还需预约字段与时间控制入口。
