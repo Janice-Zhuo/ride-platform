@@ -19,3 +19,5 @@
 | AC-09 并发占座 | B、E 各请求 1 座，乘车区间重叠。同一行程、同一版本只剩 1 座。相关乘客均同意后并发提交两笔确认。 | 最多一笔成功，容量不为负。查询行程时，订单归属、停靠点和座位与成功结果一致。 |
 
 当前 AC-08b 从订单进入待分配阶段起计时，重试时是否重置计时和重复提醒仍待接口评审。
+
+`PoolAcceptanceBoundaryTest` 验证现有领域类对座位数及给定延迟上限的判断。累计延迟计算、候选排序、好友链接、全员同意、路口失效、优先匹配和并发占座仍需对应业务入口及可控夹具。`RideCarpoolContractTest` 另验证现有取消契约：`CONTRACT_POOL_CANCEL_ORDER_ID` 为已分配、未上车的拼车订单，属 `CONTRACT_PASSENGER_TOKEN`；`CONTRACT_POOL_REMAINING_ORDER_ID` 为同车已上车订单，属 `CONTRACT_OTHER_PASSENGER_TOKEN`。每次运行取消测试前重置这两笔订单。
