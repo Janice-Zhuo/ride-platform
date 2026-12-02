@@ -17,3 +17,4 @@ mvn -f backend/contract-tests/pom.xml test
 车队绑定和派单候选仍由 `fleet` 模块的 `contract-tests` profile 验收，运行入口见项目 README。
 
 AC-02 的立即独享用例通过固定坐标实时获取报价并创建真实测试订单。使用开启 ECONOMY 的 `CONTRACT_ENABLED_CITY_ID`、可报价的隔离地图数据和专用乘客，执行后重置订单夹具。预约及完整派单步骤见 [`tests/acceptance/ride-dispatch.md`](../../tests/acceptance/ride-dispatch.md)。
+AC-12 的支付重试用例需要 `CONTRACT_FUNDED_PASSENGER_TOKEN` 和 `CONTRACT_PAYABLE_ORDER_ID`，令牌须属于该待支付订单的乘客，专用钱包须有足额余额。用例会扣款，每次运行前须重置订单和钱包。其余步骤见 [`tests/acceptance/ride-payment.md`](../../tests/acceptance/ride-payment.md)。
