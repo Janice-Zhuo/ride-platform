@@ -48,9 +48,11 @@ class WalletPaymentRefundContractTest extends HttpContract {
         String token = "CONTRACT_LOW_BALANCE_TOKEN";
         var before = json(request(base, "GET", "/api/ride/wallet", token, null), 200);
         var entries = array(json(request(base, "GET", "/api/ride/wallet/entries", token, null), 200), "/items");
-        String path = "/api/ride/orders/" + env("CONTRACT_UNAFFORDABLE_ORDER_ID") + "/payment";
-        error(request(base, "POST", path, token, null, Map.of("Idempotency-Key", UUID.randomUUID().toString())),
+        String path = "/api/ride/orders/" + env("CONTRACT_UNAFFORDABLE_ORDER_ID");
+        text(json(request(base, "GET", path, token, null), 200), "/status", "AWAITING_PAYMENT");
+        error(request(base, "POST", path + "/payment", token, null, Map.of("Idempotency-Key", UUID.randomUUID().toString())),
                 409, "INSUFFICIENT_BALANCE");
+        text(json(request(base, "GET", path, token, null), 200), "/status", "AWAITING_PAYMENT");
         assertEquals(before, json(request(base, "GET", "/api/ride/wallet", token, null), 200));
         assertEquals(entries, array(json(request(base, "GET", "/api/ride/wallet/entries", token, null), 200), "/items"));
     }
@@ -58,5 +60,33 @@ class WalletPaymentRefundContractTest extends HttpContract {
         String path = "/api/ride/admin/orders/" + env("CONTRACT_UNAFFORDABLE_ORDER_ID") + "/refunds";
         error(request("CONTRACT_RIDE_URL", "POST", path, "CONTRACT_ADMIN_TOKEN", Map.of("reason", "JUnit fixture"),
                 Map.of("Idempotency-Key", UUID.randomUUID().toString())), 409, "REFUND_NOT_ALLOWED");
+    }
+
+    @Test
+    @Timeout(50)
+    void payerSettlesTheTwoPassengerPoolOrderWithOneDebit() throws Exception {
+        String base = "CONTRACT_RIDE_URL";
+        String token = "CONTRACT_GROUP_PAYER_TOKEN";
+        String orderId = env("CONTRACT_GROUP_PAYABLE_ORDER_ID");
+        String orderPath = "/api/ride/orders/" + orderId;
+        String walletPath = "/api/ride/wallet";
+        var order = json(request(base, "GET", orderPath, token, null), 200);
+        text(order, "/mode", "POOL");
+        text(order, "/status", "AWAITING_PAYMENT");
+        assertEquals(2, order.path("seatCount").intValue());
+        assertEquals(2200, order.path("fareCents").intValue());
+        var before = json(request(base, "GET", walletPath, token, null), 200).path("balanceCents");
+        assertTrue(before.isIntegralNumber() && before.longValue() >= 2200, "测试钱包余额不足");
+
+        var paid = request(base, "POST", orderPath + "/payment", token, null,
+                Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+        assertTrue(paid.statusCode() / 100 == 2, "支付应成功");
+        var operation = json(paid, paid.statusCode());
+        text(operation, "/type", "PAYMENT");
+        text(operation, "/orderId", orderId);
+        var after = json(request(base, "GET", walletPath, token, null), 200).path("balanceCents");
+        assertTrue(after.isIntegralNumber(), "余额必须为整数分");
+        assertEquals(before.longValue() - 2200, after.longValue());
+        text(json(request(base, "GET", orderPath, token, null), 200), "/status", "COMPLETED");
     }
 }
