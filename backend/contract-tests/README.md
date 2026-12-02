@@ -15,3 +15,5 @@ mvn -f backend/contract-tests/pom.xml test
 - 邮箱挑战使用隔离的测试邮箱。发额会写入账本，只可对专用测试账户运行。日志查询需预置匹配目标 ID 的审计记录。测试 ID 使用 URL 安全字符。
 
 车队绑定和派单候选仍由 `fleet` 模块的 `contract-tests` profile 验收，运行入口见项目 README。
+
+AC-02 的立即独享用例通过固定坐标实时获取报价并创建真实测试订单。使用开启 ECONOMY 的 `CONTRACT_ENABLED_CITY_ID`、可报价的隔离地图数据和专用乘客，执行后重置订单夹具。预约及完整派单步骤见 [`tests/acceptance/ride-dispatch.md`](../../tests/acceptance/ride-dispatch.md)。
