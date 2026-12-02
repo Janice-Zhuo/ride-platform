@@ -64,7 +64,7 @@ class WalletPaymentRefundContractTest extends HttpContract {
 
     @Test
     @Timeout(50)
-    void payerSettlesTheTwoPassengerPoolOrderWithOneDebit() throws Exception {
+    void payerSettlesOneAccountShareForTheTwoPassengerOrder() throws Exception {
         String base = "CONTRACT_RIDE_URL";
         String token = "CONTRACT_GROUP_PAYER_TOKEN";
         String orderId = env("CONTRACT_GROUP_PAYABLE_ORDER_ID");
@@ -74,9 +74,11 @@ class WalletPaymentRefundContractTest extends HttpContract {
         text(order, "/mode", "POOL");
         text(order, "/status", "AWAITING_PAYMENT");
         assertEquals(2, order.path("seatCount").intValue());
-        assertEquals(2200, order.path("fareCents").intValue());
+        // Two accounts split a 3000-cent shared segment and each pays a 10% platform fee.
+        int accountFareCents = 1650;
+        assertEquals(accountFareCents, order.path("fareCents").intValue());
         var before = json(request(base, "GET", walletPath, token, null), 200).path("balanceCents");
-        assertTrue(before.isIntegralNumber() && before.longValue() >= 2200, "测试钱包余额不足");
+        assertTrue(before.isIntegralNumber() && before.longValue() >= accountFareCents, "测试钱包余额不足");
 
         var paid = request(base, "POST", orderPath + "/payment", token, null,
                 Map.of("Idempotency-Key", UUID.randomUUID().toString()));
@@ -86,7 +88,7 @@ class WalletPaymentRefundContractTest extends HttpContract {
         text(operation, "/orderId", orderId);
         var after = json(request(base, "GET", walletPath, token, null), 200).path("balanceCents");
         assertTrue(after.isIntegralNumber(), "余额必须为整数分");
-        assertEquals(before.longValue() - 2200, after.longValue());
+        assertEquals(before.longValue() - accountFareCents, after.longValue());
         text(json(request(base, "GET", orderPath, token, null), 200), "/status", "COMPLETED");
     }
 }
