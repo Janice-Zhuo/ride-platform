@@ -46,6 +46,14 @@ test('RT4 filters and paginates orders and opens linked pooling orders', () => {
   assert.equal(detail.trip.tripId, 'TRIP-201')
   assert.deepEqual(detail.relatedOrderIds, ['ORD-1003'])
   assert.deepEqual(detail.trip.stops.map(({ type }) => type), ['PICKUP', 'PICKUP', 'DROPOFF', 'DROPOFF'])
+  assert.equal(detail.order.dropoffPlace.name, '科技路下车点')
+  assert.deepEqual(detail.trip.stops[2].place, detail.order.dropoffPlace)
+  const hangzhou = handle('GET', base + '/orders', { cityId: '330100' })
+  assert.deepEqual(hangzhou.items.map(({ orderId }) => orderId), ['ORD-1012'])
+  assert.deepEqual(handle('GET', base + '/orders', { cityId: '330100', mode: 'POOL' }).items, [])
+  const legacy = handle('GET', base + '/orders/ORD-1011').order
+  assert.equal(legacy.pickupPlace, undefined)
+  assert.ok(Number.isFinite(legacy.pickup.latitude))
   const end = handle('GET', base + '/orders', { to: detail.order.updatedAt })
   assert.ok(end.items.every(({ updatedAt }) => updatedAt < detail.order.updatedAt))
 })
@@ -79,4 +87,24 @@ test('WP3 refunds a paid order in full, refreshes the read model and rejects ano
   assert.throws(() => handle('POST', base + '/orders/ORD-1004/refunds', {}, input, 'refund-c'),
     { status: 409, code: 'REFUND_NOT_ALLOWED' })
   assert.deepEqual(auditRows, [['ORDER_REFUND', 'ORDER', 'ORD-1001']])
+})
+
+test('order settlement splits each paid pooling order and reverses only the refunded order', () => {
+  const { handle } = setup()
+  const orders = base + '/orders'
+  const detail = (id) => handle('GET', orders + '/' + id).order
+  const first = detail('ORD-1002')
+  const sibling = detail('ORD-1003').settlement
+  assert.equal(first.settlement.driverNetCents, 1548)
+  assert.equal(first.settlement.platformNetCents, 172)
+  assert.equal(first.settlement.driverNetCents + first.settlement.platformNetCents, first.fareCents)
+  assert.equal(sibling.driverNetCents, 1971)
+  assert.equal(detail('ORD-1004').settlement, undefined)
+
+  const refund = handle('POST', orders + '/ORD-1002/refunds', {}, { reason: '演示退款' }, 'refund-pool')
+  assert.equal(refund.amountCents, 1720)
+  assert.deepEqual(detail('ORD-1002').settlement, { ...first.settlement, driverNetCents: 0, platformNetCents: 0 })
+  assert.deepEqual(detail('ORD-1003').settlement, sibling)
+  const list = handle('GET', orders, { tripId: 'TRIP-201' })
+  assert.equal(list.items.find((order) => order.orderId === 'ORD-1002').settlement.platformNetCents, 0)
 })

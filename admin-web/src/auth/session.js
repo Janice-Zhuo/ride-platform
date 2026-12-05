@@ -47,13 +47,19 @@ configureAuth(
   },
 )
 
-export function sendCode(email) {
-  return request('/api/identity/email-codes', { method: 'POST', body: { email, purpose: 'LOGIN' }, token: null })
+export function sendCode(email, purpose) {
+  return request('/api/identity/email-codes', { method: 'POST', body: { email, purpose }, token: null })
 }
 
-export async function signIn(email, challengeId, code) {
+export function registerAdmin(email, challengeId, code, password) {
+  return request('/api/identity/admin/registrations', {
+    method: 'POST', token: null, body: { email, challengeId, code, password },
+  })
+}
+
+export async function signIn(credentials) {
   const candidate = await request('/api/identity/sessions', {
-    method: 'POST', token: null, body: { email, challengeId, code, role: 'ADMIN' },
+    method: 'POST', token: null, body: { ...credentials, role: 'ADMIN' },
   })
   if (!valid(candidate)) {
     throw new ApiError(403, 'ADMIN_REQUIRED', '请使用具备管理员权限的账号。')

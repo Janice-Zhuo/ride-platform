@@ -174,6 +174,7 @@ onMounted(() => drivers.load())
         <h1>司机与车辆</h1>
         <p>处理司机资质申请，维护车辆和绑定关系。</p>
       </div>
+      <button v-if="tab === 'vehicles'" class="btn primary" type="button" @click="openDialog('add')">新增车辆</button>
     </header>
 
     <nav class="fleet-tabs" aria-label="车队管理">
@@ -185,7 +186,7 @@ onMounted(() => drivers.load())
     <p v-if="success" class="notice success" role="status">{{ success }}</p>
 
     <section v-if="tab === 'drivers'" class="panel" aria-label="司机申请">
-      <div class="toolbar">
+      <div class="toolbar filter-bar">
         <label class="field">
           审核状态
           <select v-model="driverStatus" @change="drivers.load([''])">
@@ -198,7 +199,7 @@ onMounted(() => drivers.load())
       <p v-if="drivers.list.error" class="notice error" role="alert">{{ drivers.list.error }}</p>
       <p v-else-if="drivers.list.loading" class="empty" role="status">正在加载司机申请…</p>
       <p v-else-if="!drivers.list.items.length" class="empty">暂无符合条件的司机申请。</p>
-      <div v-else class="table-scroll">
+      <div v-else class="table-scroll" role="region" aria-label="司机申请表格" tabindex="0">
         <table>
           <thead><tr><th>司机</th><th>申请编号</th><th>提交时间</th><th>审核状态</th><th>退回理由</th><th>操作</th></tr></thead>
           <tbody>
@@ -229,16 +230,15 @@ onMounted(() => drivers.load())
     </section>
 
     <section v-else class="panel" aria-label="车辆档案">
-      <form class="toolbar" @submit.prevent="searchVehicles">
+      <form class="toolbar filter-bar" @submit.prevent="searchVehicles">
         <label class="field">车牌号<input v-model="plateInput" placeholder="输入车牌号" /></label>
         <label class="fleet-check"><input v-model="unboundOnly" type="checkbox" @change="searchVehicles" /> 仅未绑定</label>
         <button class="btn secondary" type="submit" :disabled="vehicles.list.loading">查询</button>
-        <button class="btn primary fleet-add" type="button" @click="openDialog('add')">新增车辆</button>
       </form>
       <p v-if="vehicles.list.error" class="notice error" role="alert">{{ vehicles.list.error }}</p>
       <p v-else-if="vehicles.list.loading" class="empty" role="status">正在加载车辆…</p>
       <p v-else-if="!vehicles.list.items.length" class="empty">暂无符合条件的车辆。</p>
-      <div v-else class="table-scroll">
+      <div v-else class="table-scroll" role="region" aria-label="车辆档案表格" tabindex="0">
         <table>
           <thead><tr><th>车牌号</th><th>车型</th><th>座位数</th><th>状态</th><th>绑定司机</th><th>操作</th></tr></thead>
           <tbody>
@@ -326,17 +326,24 @@ onMounted(() => drivers.load())
 </template>
 
 <style scoped>
-.fleet-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; border-bottom: 1px solid #dfe7e6; }
-.fleet-tab { padding: .8rem .95rem; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; color: #536b66; font: inherit; }
-.fleet-tab.current { color: #075f4f; border-color: #138877; font-weight: 650; }
+.fleet-page > .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.fleet-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.fleet-tab { padding: .6rem .75rem; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; color: var(--muted); font-size: .9375rem; }
+.fleet-tab.current { color: var(--accent); border-color: currentColor; font-weight: 650; }
 .fleet-check { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
-.fleet-add { margin-inline-start: auto; }
-.record-id { display: block; margin-top: .22rem; color: #536b66; font-size: .83rem; }
-.status[data-state="PENDING"] { background: #fff2c9; color: #735614; }
-.status[data-state="APPROVED"] { background: #dbf5eb; color: #045e48; }
-.status[data-state="REJECTED"] { background: #fff0ee; color: #922d24; }
-.fleet-dialog { width: min(28rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; padding: 1.4rem; color: #17322e; background: white; border: 1px solid #dbe5e1; border-radius: 1rem; box-shadow: 0 20px 60px #15322c35; }
-.fleet-dialog::backdrop { background: #183d3466; }
+.record-id { display: block; margin-top: .2rem; color: var(--muted); font-size: .83rem; }
+.status[data-state="PENDING"] { background: var(--status-warning-bg); color: var(--status-warning-text); }
+.status[data-state="APPROVED"] { background: var(--status-success-bg); color: var(--status-success-text); }
+.status[data-state="REJECTED"] { background: var(--status-error-bg); color: var(--status-error-text); }
+.fleet-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
 .fleet-form { display: grid; gap: .9rem; }
 .fleet-form h2, .fleet-form p { margin: 0; }
 .fleet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }

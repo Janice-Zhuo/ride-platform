@@ -49,16 +49,17 @@ const features = [
   ['admin:operations', /^\/api\/operations\//, featureFactories['./operations.js']?.createOperationsDemo],
 ].map(([permission, path, factory]) => ({ permission, path, handler: factory?.(helpers) }))
 
-export function demoRequest(method, path, query, body, key, token) {
+export async function demoRequest(method, path, query, body, key, token) {
   if (path.startsWith('/api/identity/')) {
-    const result = identity.handle(method, path, body, token)
+    const result = await identity.handle(method, path, body, token)
     if (result !== undefined) return structuredClone(result)
   }
   const candidate = identity.principal(token)
   if (!candidate.roles.includes('ADMIN')) fail(403, 'ADMIN_REQUIRED', '需要管理员角色。')
   const feature = features.find((item) => item.path.test(path))
   if (feature) {
-    if (!candidate.permissions.includes(feature.permission)) fail(403, 'FORBIDDEN', '当前账号没有此模块的权限。')
+    const canReadCities = method === 'GET' && path === '/api/operations/cities'
+    if (!canReadCities && !candidate.permissions.includes(feature.permission)) fail(403, 'FORBIDDEN', '当前账号没有此模块的权限。')
     actor = candidate
     try {
       const result = feature.handler?.(method, path, query, body, key)

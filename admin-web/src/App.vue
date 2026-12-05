@@ -70,11 +70,18 @@ onUnmounted(() => window.removeEventListener('hashchange', readHash))
   <main v-if="initializing" class="center-screen" aria-live="polite">正在检查会话…</main>
   <LoginView v-else-if="!session" :notice="logoutMessage" @signed-in="logoutMessage = ''" />
   <div v-else class="admin-layout">
-    <aside class="sidebar">
+    <header class="topbar">
       <a href="#/" class="site-brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <span>网约车运营后台</span>
       </a>
+      <div class="topbar-account">
+        <span class="account-avatar" aria-hidden="true">{{ session.profile.displayName?.slice(0, 1) || '管' }}</span>
+        <span>{{ session.profile.displayName || session.profile.email }}</span>
+        <button class="btn secondary" type="button" @click="logout">退出登录</button>
+      </div>
+    </header>
+    <aside class="sidebar">
       <nav class="primary-nav" aria-label="后台导航">
         <a
           v-for="route in menu"
@@ -85,25 +92,15 @@ onUnmounted(() => window.removeEventListener('hashchange', readHash))
       </nav>
       <div v-if="isDemo" class="demo-mode">本地演示模式</div>
     </aside>
-    <div class="admin-main">
-      <header class="topbar">
-        <div class="topbar-title">{{ currentRoute?.name || '运营后台' }}</div>
-        <div class="topbar-account">
-          <span class="account-avatar" aria-hidden="true">{{ session.profile.displayName?.slice(0, 1) || '管' }}</span>
-          <span>{{ session.profile.displayName || session.profile.email }}</span>
-          <button class="btn secondary" type="button" @click="logout">退出登录</button>
-        </div>
-      </header>
-      <main class="workspace">
-        <Suspense v-if="allowed">
-          <component :is="currentRoute.component" :key="currentRoute.path" />
-          <template #fallback><p class="notice" role="status">正在加载页面…</p></template>
-        </Suspense>
-        <section v-else class="panel">
-          <h1>{{ currentRoute ? '无权访问此页面' : '页面不存在' }}</h1>
-          <a class="btn secondary" href="#/">返回服务诊断</a>
-        </section>
-      </main>
-    </div>
+    <main class="workspace">
+      <Suspense v-if="allowed">
+        <component :is="currentRoute.component" :key="currentRoute.path" />
+        <template #fallback><p class="notice" role="status">正在加载页面…</p></template>
+      </Suspense>
+      <section v-else class="panel">
+        <h1>{{ currentRoute ? '无权访问此页面' : '页面不存在' }}</h1>
+        <a class="btn secondary" href="#/">返回服务诊断</a>
+      </section>
+    </main>
   </div>
 </template>

@@ -32,7 +32,7 @@ export async function request(path, { method = 'GET', query, body, idempotencyKe
   try {
     if (import.meta.env.DEV && isDemo) {
       const { demoRequest } = await import('../demo/index.js')
-      return demoRequest(method, path, query ?? {}, body, idempotencyKey, token)
+      return await demoRequest(method, path, query ?? {}, body, idempotencyKey, token)
     }
 
     const params = new URLSearchParams()

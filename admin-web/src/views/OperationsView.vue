@@ -292,7 +292,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
       <div class="section-heading">
         <h2 id="cities-heading">服务城市</h2>
       </div>
-      <form class="toolbar" @submit.prevent="applyFilters">
+      <form class="toolbar filter-bar" @submit.prevent="applyFilters">
         <label class="field">开通状态
           <select v-model="filters.cities.enabled">
             <option value="">全部城市</option><option value="true">已开通</option><option value="false">未开通</option>
@@ -300,7 +300,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
         </label>
         <button class="btn secondary" type="submit" :disabled="table.loading || table.saving">筛选</button>
       </form>
-      <div class="table-scroll">
+      <div class="table-scroll" role="region" aria-label="服务城市表格" tabindex="0">
         <table>
           <thead><tr><th>城市</th><th>城市 ID</th><th>服务状态</th><th>操作</th></tr></thead>
           <tbody>
@@ -323,7 +323,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
         <h2 id="guides-heading">指南列表</h2>
         <button class="btn primary" type="button" :disabled="table.saving" @click="editGuide()">新建指南</button>
       </div>
-      <form class="toolbar" @submit.prevent="applyFilters">
+      <form class="toolbar filter-bar" @submit.prevent="applyFilters">
         <label class="field">指南状态
           <select v-model="filters.guides.status">
             <option value="">全部状态</option><option value="DRAFT">草稿</option>
@@ -333,7 +333,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
         <label class="field">城市 ID<input v-model.trim="filters.guides.cityId" placeholder="全部城市"></label>
         <button class="btn secondary" type="submit" :disabled="table.loading || table.saving">筛选</button>
       </form>
-      <div class="table-scroll">
+      <div class="table-scroll" role="region" aria-label="用户指南表格" tabindex="0">
         <table>
           <thead><tr><th>标题</th><th>适用范围</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
           <tbody>
@@ -354,7 +354,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
 
     <section v-else-if="activeTab === 'audit'" class="panel" aria-labelledby="audit-heading">
       <div class="section-heading"><h2 id="audit-heading">操作审计</h2></div>
-      <form class="toolbar" @submit.prevent="applyFilters">
+      <form class="toolbar filter-bar" @submit.prevent="applyFilters">
         <label class="field">操作人 ID<input v-model.trim="filters.audit.actorId"></label>
         <label class="field">操作类型<input v-model.trim="filters.audit.action" placeholder="例如 CITY_OPEN"></label>
         <label class="field">对象类型<input v-model.trim="filters.audit.targetType" placeholder="例如 CITY"></label>
@@ -363,7 +363,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
         <label class="field">结束时间<input v-model="filters.audit.to" type="datetime-local"></label>
         <button class="btn secondary" type="submit" :disabled="table.loading">筛选</button>
       </form>
-      <div class="table-scroll">
+      <div class="table-scroll" role="region" aria-label="审计日志表格" tabindex="0">
         <table>
           <thead><tr><th>时间</th><th>操作人</th><th>操作类型</th><th>对象</th><th>结果</th><th>原因代码</th></tr></thead>
           <tbody>
@@ -380,7 +380,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
 
     <section v-else class="panel" aria-labelledby="incidents-heading">
       <div class="section-heading"><h2 id="incidents-heading">异常记录</h2></div>
-      <form class="toolbar" @submit.prevent="applyFilters">
+      <form class="toolbar filter-bar" @submit.prevent="applyFilters">
         <label class="field">处置状态
           <select v-model="filters.incidents.status">
             <option value="">全部状态</option><option value="OPEN">待处置</option>
@@ -391,7 +391,7 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
         <label class="field">结束时间<input v-model="filters.incidents.to" type="datetime-local"></label>
         <button class="btn secondary" type="submit" :disabled="table.loading || table.saving">筛选</button>
       </form>
-      <div class="table-scroll">
+      <div class="table-scroll" role="region" aria-label="异常记录表格" tabindex="0">
         <table>
           <thead><tr><th>异常 ID</th><th>订单 ID</th><th>类型</th><th>状态</th><th>登记时间</th><th>操作</th></tr></thead>
           <tbody>
@@ -477,13 +477,14 @@ watch(activeTab, (tab) => { loadList(tab) }, { immediate: true })
 </template>
 
 <style scoped>
-.operations { display: grid; gap: 1rem; }
-.operations-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--border, #d9e1ea); }
-.operation-tab { background: none; color: inherit; border: 0; border-bottom: 2px solid transparent; padding: .65rem .85rem; font: inherit; cursor: pointer; }
-.operation-tab[aria-current="page"] { color: var(--teal, #185f53); border-bottom-color: currentColor; font-weight: 650; }
-.status[data-tone="success"] { background: #e1f5ec; color: #175940; }
-.status[data-tone="warning"] { background: #fff1cf; color: #714b10; }
-.status[data-tone="danger"] { background: #fff0ec; color: #88382d; }
+.operations { display: grid; gap: var(--panel-gap); }
+.operations > .page-head, .operations > .panel { margin-bottom: 0; }
+.operations-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.operation-tab { background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; padding: .6rem .75rem; font-size: .9375rem; cursor: pointer; }
+.operation-tab[aria-current="page"] { color: var(--accent); border-bottom-color: currentColor; font-weight: 650; }
+.status[data-tone="success"] { background: var(--status-success-bg); color: var(--status-success-text); }
+.status[data-tone="warning"] { background: var(--status-warning-bg); color: var(--status-warning-text); }
+.status[data-tone="danger"] { background: var(--status-error-bg); color: var(--status-error-text); }
 .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .section-heading h2, .section-heading p { margin: 0; }
 .section-heading h2 { font-size: 1.125rem; }

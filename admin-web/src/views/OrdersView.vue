@@ -18,8 +18,10 @@ const errorLabels = {
   ACCOUNT_NOT_FOUND: '找不到该账户，请核对账户 ID。',
   FORBIDDEN: '当前账号没有执行这项操作的权限。',
 }
-const blankFilters = { status: '', mode: '', tripId: '', from: '', to: '' }
+const blankFilters = { cityId: '', status: '', mode: '', tripId: '', from: '', to: '' }
 const filters = reactive({ ...blankFilters })
+const cities = ref([])
+const cityLoadFailed = ref(false)
 const appliedFilters = ref({})
 const rows = ref([])
 const cursors = ref([undefined])
@@ -66,7 +68,31 @@ function money(cents) {
 }
 
 function points(point) {
-  return point ? point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) : '—'
+  return Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude)
+    ? point.latitude.toFixed(5) + ', ' + point.longitude.toFixed(5) : '—'
+}
+
+function placeAddress(place) {
+  return [...new Set([place?.name, place?.address].filter(Boolean))].join(' · ')
+}
+
+function cityLabel(order) {
+  return order.cityName || cities.value.find((city) => city.cityId === order.cityId)?.name || order.cityId || '—'
+}
+
+async function loadCities() {
+  try {
+    const items = []
+    let cursor
+    do {
+      const page = await request('/api/operations/cities', { query: { cursor, limit: 100 } })
+      items.push(...page.items)
+      cursor = page.nextCursor
+    } while (cursor)
+    cities.value = items
+  } catch {
+    cityLoadFailed.value = true
+  }
 }
 
 function describeError(error) {
@@ -86,6 +112,12 @@ function statusLabel(order) {
   return refunded(order) ? '已退款' : statuses[order.status] || order.status
 }
 
+function settlementAmount(order, field) {
+  const amount = order.settlement?.[field]
+  if (Number.isSafeInteger(amount)) return money(amount)
+  return order.status === 'COMPLETED' ? '—' : '未入账'
+}
+
 function statusClass(order) {
   if (refunded(order)) return 'refunded'
   if (order.status === 'COMPLETED') return 'positive'
@@ -101,6 +133,13 @@ async function loadOrders(query = appliedFilters.value, history = cursors.value)
   try {
     const data = await request(ordersPath, { query: { ...query, cursor: history.at(-1), limit: 8 } })
     if (version !== listVersion) return
+    if (query.cityId && data.items.some((order) => order.cityId !== query.cityId)) {
+      rows.value = []
+      nextCursor.value = undefined
+      cursors.value = [undefined]
+      listError.value = '订单服务暂未返回符合所选城市的订单，请清除城市筛选后查询。'
+      return
+    }
     rows.value = data.items
     nextCursor.value = data.nextCursor
     appliedFilters.value = query
@@ -118,6 +157,7 @@ function applyFilters() {
     return
   }
   const query = {
+    cityId: filters.cityId.trim() || undefined,
     status: filters.status || undefined,
     mode: filters.mode || undefined,
     tripId: filters.tripId.trim() || undefined,
@@ -224,7 +264,10 @@ async function submitOperation() {
   }
 }
 
-onMounted(() => loadOrders())
+onMounted(() => {
+  loadOrders()
+  loadCities()
+})
 </script>
 
 <template>
@@ -247,6 +290,13 @@ onMounted(() => loadOrders())
 
     <section class="panel order-filter-panel" aria-label="订单筛选">
       <form class="order-filter" @submit.prevent="applyFilters">
+        <label class="field order-city-filter">运营城市
+          <input v-if="cityLoadFailed" v-model.trim="filters.cityId" name="cityId" placeholder="输入城市 ID" />
+          <select v-else v-model="filters.cityId" name="cityId">
+            <option value="">全部城市</option>
+            <option v-for="city in cities" :key="city.cityId" :value="city.cityId">{{ city.name }}</option>
+          </select>
+        </label>
         <label class="field">订单状态
           <select v-model="filters.status" name="status">
             <option value="">全部状态</option>
@@ -260,7 +310,7 @@ onMounted(() => loadOrders())
             <option value="POOL">拼车</option>
           </select>
         </label>
-        <label class="field">行程 ID
+        <label class="field order-trip-filter">行程 ID
           <input v-model="filters.tripId" name="tripId" placeholder="输入行程 ID" />
         </label>
         <label class="field">更新起始时间
@@ -284,21 +334,25 @@ onMounted(() => loadOrders())
       <p v-if="listError" class="notice error order-list-error" role="alert">{{ listError }}</p>
       <p v-if="loading && !rows.length" class="empty" role="status">正在加载订单…</p>
       <p v-else-if="!rows.length" class="empty">暂无符合条件的订单</p>
-      <div v-else class="table-scroll">
+      <div v-else class="table-scroll" role="region" aria-label="订单数据表格" tabindex="0">
         <table>
           <thead>
             <tr>
-              <th scope="col">订单 ID</th><th scope="col">用车类型</th><th scope="col">状态</th>
-              <th scope="col">行程 ID</th><th scope="col">订单金额</th><th scope="col">更新时间</th><th scope="col">操作</th>
+              <th scope="col">订单 ID</th><th scope="col">运营城市</th><th scope="col">用车类型</th><th scope="col">状态</th>
+              <th scope="col">行程 ID</th><th scope="col">订单金额</th><th scope="col">司机净入账</th>
+              <th scope="col">平台净收入</th><th scope="col">更新时间</th><th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.orderId">
               <td class="order-id">{{ row.orderId }}</td>
+              <td>{{ cityLabel(row) }}</td>
               <td>{{ modes[row.mode] || row.mode }}</td>
               <td><span class="status order-status" :data-tone="statusClass(row)">{{ statusLabel(row) }}</span></td>
               <td>{{ row.tripId || '—' }}</td>
               <td class="order-amount">{{ money(row.fareCents) }}</td>
+              <td class="order-amount">{{ settlementAmount(row, 'driverNetCents') }}</td>
+              <td class="order-amount">{{ settlementAmount(row, 'platformNetCents') }}</td>
               <td>{{ displayTime(row.updatedAt) }}</td>
               <td>
                 <div class="actions">
@@ -333,11 +387,27 @@ onMounted(() => loadOrders())
             <div><dt>用车类型</dt><dd>{{ modes[detail.order.mode] || detail.order.mode }}</dd></div>
             <div><dt>订单状态</dt><dd><span class="status order-status" :data-tone="statusClass(detail.order)">{{ statusLabel(detail.order) }}</span></dd></div>
             <div><dt>订单金额</dt><dd>{{ money(detail.order.fareCents) }}</dd></div>
+            <div><dt>司机净入账</dt><dd>{{ settlementAmount(detail.order, 'driverNetCents') }}</dd></div>
+            <div><dt>平台净收入</dt><dd>{{ settlementAmount(detail.order, 'platformNetCents') }}</dd></div>
+            <div v-if="Number.isInteger(detail.order.settlement?.commissionRateBps)">
+              <dt>平台抽成比例</dt><dd>{{ detail.order.settlement.commissionRateBps / 100 }}%</dd>
+            </div>
             <div><dt>座位数</dt><dd>{{ detail.order.seatCount }}</dd></div>
-            <div><dt>上车点坐标</dt><dd>{{ points(detail.order.pickup) }}</dd></div>
-            <div><dt>下车点坐标</dt><dd>{{ points(detail.order.dropoff) }}</dd></div>
+            <div><dt>运营城市</dt><dd>{{ cityLabel(detail.order) }}</dd></div>
             <div><dt>更新时间</dt><dd>{{ displayTime(detail.order.updatedAt) }}</dd></div>
             <div v-if="detail.order.cancelReason"><dt>取消原因</dt><dd>{{ detail.order.cancelReason }}</dd></div>
+          </dl>
+          <dl class="order-summary order-locations">
+            <div>
+              <dt>上车点</dt>
+              <dd>{{ placeAddress(detail.order.pickupPlace) || '暂无地址' }}</dd>
+              <dd v-if="detail.order.pickup" class="muted order-coordinates">{{ points(detail.order.pickup) }}</dd>
+            </div>
+            <div>
+              <dt>下车点</dt>
+              <dd>{{ placeAddress(detail.order.dropoffPlace) || '暂无地址' }}</dd>
+              <dd v-if="detail.order.dropoff" class="muted order-coordinates">{{ points(detail.order.dropoff) }}</dd>
+            </div>
           </dl>
           <p v-if="latestReceipt?.type === 'REFUND' && latestReceipt.orderId === detail.order.orderId" class="notice success order-detail-receipt" role="status">
             退款流水 {{ latestReceipt.operationId }} · {{ money(latestReceipt.amountCents) }}
@@ -348,7 +418,7 @@ onMounted(() => loadOrders())
             <ol v-if="detail.trip.stops.length" class="order-stop-list">
               <li v-for="stop in detail.trip.stops" :key="stop.sequence">
                 <span>{{ stop.type === 'PICKUP' ? '接客' : '送达' }} · {{ stop.orderId }}</span>
-                <span class="muted">{{ points(stop.point) }} · {{ stopStatuses[stop.status] || stop.status }}</span>
+                <span class="muted">{{ placeAddress(stop.place) || points(stop.point) }} · {{ stopStatuses[stop.status] || stop.status }}</span>
               </li>
             </ol>
           </section>
@@ -401,13 +471,15 @@ onMounted(() => loadOrders())
 </template>
 
 <style scoped>
-.orders-page { display: grid; gap: 18px; }
-.order-filter-panel { padding: 18px; }
+.orders-page { display: grid; gap: var(--panel-gap); }
+.orders-page > .panel, .orders-page > .page-head { margin-bottom: 0; }
+.orders-page > .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.order-filter-panel { background: var(--subtle); }
 .order-filter {
   display: grid;
-  grid-template-columns: repeat(3, minmax(105px, 1fr)) repeat(2, minmax(152px, 1.35fr)) auto;
+  grid-template-columns: repeat(4, minmax(102px, 1fr)) repeat(2, minmax(158px, 1.35fr)) auto;
   align-items: end;
-  gap: 12px;
+  gap: 10px;
 }
 .order-filter input, .order-filter select { width: 100%; min-width: 0; }
 .order-filter .actions { flex-wrap: nowrap; }
@@ -418,34 +490,31 @@ onMounted(() => loadOrders())
   align-items: center;
   justify-content: space-between;
 }
-.order-section-head { padding: 18px 20px 14px; }
+.order-section-head { padding: 2px 0 12px; }
 .order-section-head h2, .order-dialog-head h2 { margin: 0; font-size: 1.125rem; }
 .order-receipt { flex-wrap: wrap; justify-content: flex-start; }
 .order-receipt button { margin-left: auto; }
 .order-list-error { margin-inline: 20px; }
-.order-table-panel table { width: 100%; min-width: 740px; }
+.order-table-panel table { width: 100%; min-width: 960px; }
 .order-table-panel .actions { flex-wrap: nowrap; }
-.order-id { font-weight: 700; }
+.order-id { font-weight: 600; }
 .order-amount { font-variant-numeric: tabular-nums; }
 .order-status { white-space: nowrap; }
-.order-status[data-tone="positive"] { background: #daf2e8; color: #176345; }
-.order-status[data-tone="pending"] { background: #fff0d4; color: #815515; }
+.order-status[data-tone="positive"] { background: var(--status-success-bg); color: var(--status-success-text); }
+.order-status[data-tone="pending"] { background: var(--status-warning-bg); color: var(--status-warning-text); }
 .order-status[data-tone="inactive"] { background: #eef0f4; color: #475569; }
-.order-status[data-tone="refunded"] { background: #e9e6f8; color: #574394; }
-.order-status[data-tone="active"] { background: #e3eefb; color: #255994; }
-.order-pager { justify-content: flex-end; padding: 14px 20px; }
+.order-status[data-tone="refunded"] { background: #f0edf7; color: #584b85; }
+.order-status[data-tone="active"] { background: var(--accent-tint); color: var(--accent); }
+.order-pager { justify-content: flex-end; }
 .order-dialog {
   margin: auto;
   width: min(720px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   padding: 0;
-  border: 1px solid #dce4eb;
-  border-radius: 16px;
-  background: #fff;
-  color: #17283a;
-  box-shadow: 0 16px 56px #19364b29;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-.order-dialog::backdrop { background: #152c435c; }
 .order-operation-dialog { width: min(470px, calc(100% - 32px)); }
 .order-dialog-head { padding: 18px 22px; border-bottom: 1px solid #e5ebf0; }
 .order-dialog-head p { margin: 4px 0 0; }
@@ -456,9 +525,11 @@ onMounted(() => loadOrders())
   gap: 13px;
   margin: 0;
 }
-.order-summary div { padding: 10px 12px; border-radius: 7px; background: #f2f6f9; overflow-wrap: anywhere; }
-.order-summary dt { color: #53677b; font-size: .875rem; }
+.order-summary div { padding: 10px 12px; border-radius: var(--control-radius); background: var(--subtle); overflow-wrap: anywhere; }
+.order-summary dt { color: var(--muted); font-size: .875rem; }
 .order-summary dd { margin: 4px 0 0; font-weight: 600; }
+.order-locations { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-top: 12px; }
+.order-locations .order-coordinates { font-size: .875rem; font-weight: 400; }
 .order-trip { margin-top: 20px; }
 .order-trip h3 { margin: 0 0 8px; font-size: 1rem; }
 .order-trip p { margin: 0 0 10px; }
@@ -469,14 +540,15 @@ onMounted(() => loadOrders())
 .order-operation-form { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
 .order-operation-form textarea { resize: vertical; }
 .order-demo-hint, .order-refund-summary, .order-operation-form .notice { margin: 0; }
-@media (max-width: 1350px) {
+@media (max-width: 1240px) {
   .order-filter { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
 }
 @media (max-width: 680px) {
   .order-filter { grid-template-columns: repeat(2, minmax(110px, 1fr)); }
+  .order-city-filter, .order-trip-filter, .order-filter .actions { grid-column: 1 / -1; }
   .order-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 400px) {
+@media (max-width: 375px) {
   .order-filter { grid-template-columns: 1fr; }
 }
 </style>
