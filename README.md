@@ -19,7 +19,7 @@
 1. 在项目根目录运行 `mvn -f backend/pom.xml package`。
 2. 分别用 `java -jar backend/gateway/target/gateway-service-0.1.0-SNAPSHOT.jar` 和其他模块各自的 JAR 启动进程。
 3. 访问 `http://localhost:8080/api/ride` 检查网关路由，或访问各服务的 `/actuator/health`。
-4. 在 `admin-web` 运行 `npm install` 和 `npm run dev`，界面可检查各业务服务连接。`npm run build` 生成静态文件。
+4. 在 `admin-web` 运行 `npm ci` 和 `npm run dev`，运营后台经网关调用业务接口。`npm run build` 生成静态文件。也可以运行 `npm run dev:demo`，使用模拟数据独立操作后台。
 5. 用 HBuilderX 打开 `mobile-app` 并运行到 Android 模拟器或设备。生成正式 APK 时配置 DCloud AppID、应用包名与签名。
 
 基础联调默认网关走本地固定地址，MySQL 数据源自动配置禁用。接入 Nacos 时设置 `NACOS_ENABLED=true`、`NACOS_ADDR` 与认证环境变量，并将网关的 `IDENTITY_SERVICE_URI` 等变量改为 `lb://identity-service` 等服务名。注册可按服务独立启用。
@@ -27,6 +27,34 @@
 本地可选中间件通过 `docker compose -f deploy/compose.dev.yml up -d` 启动。先设置 `MYSQL_ROOT_PASSWORD` 和 Nacos 的三个认证变量（`NACOS_AUTH_TOKEN`、`NACOS_AUTH_IDENTITY_KEY`、`NACOS_AUTH_IDENTITY_VALUE`）。Nacos Token 按官方要求使用足够长度的随机密钥并进行 Base64 编码。初始化 SQL 在 MySQL 首次创建数据卷时执行。
 
 数据服务默认使用 `local` profile。启用 MySQL 时，用 `SPRING_PROFILES_ACTIVE=mysql` 和 `MYSQL_URL`、`MYSQL_USERNAME`、`MYSQL_PASSWORD` 配置每个服务的 JDBC 连接。骑行服务使用 `ride_core`，用户、司机车辆和运营服务使用 `ride_operations`。同时接入 Redis Sentinel 时，identity 和 fleet 可追加 `redis-sentinel` profile，设置 `REDIS_SENTINEL_NODES` 为逗号分隔的 host:port，并设置对应密码。
+
+## 运营管理后台
+
+从 `admin-web` 运行 `npm run dev:demo`。演示邮箱为 `admin@demo.test`，密码为 `RideDemo123!`，邮箱验证码为 `246810`。也可用 `fleet@demo.test` 验证仅开放车队菜单的权限场景。注册演示使用 `register@demo.test`，验证邮箱后设置密码，返回登录页即可使用新账号。演示数据和新注册的演示账号在页面重新加载时重置。
+
+实际联调使用 `npm run dev`。邮箱验证码登录沿用 ID1–ID3、ID5。注册邮箱作为登录账号。密码登录和注册的请求由下表与 Identity 服务联调确认，管理员注册资格和角色由服务端校验。
+
+| 流程 | 新增请求草案 |
+| --- | --- |
+| 发注册码 | `POST /api/identity/email-codes`，对象含 `email`、`purpose: REGISTER` |
+| 注册管理员 | `POST /api/identity/admin/registrations`，对象含 `email`、`challengeId`、`code`、`password`，返回 `Profile` |
+| 密码登录 | `POST /api/identity/sessions`，对象含 `email`、`password`、`role: ADMIN`，返回 `Session` |
+
+前端菜单权限使用 `admin:fleet`、`admin:orders`、`admin:operations`，接入时由身份服务在 `Profile.permissions` 返回约定值。后台业务路径见[接口及验收清单](docs/branch-interfaces.md#前端分支的调用契约)。绑车、解绑还需要网关提供 `/dev-api/driver-car/bind`、`/dev-api/driver-car/unbind` 转发。
+
+使用 `npm run test:admin` 运行后台验收相关的本地回归测试。
+
+#### 订单地址和城市筛选联调草案
+
+- OP1 城市列表给后台筛选提供选项。RT4 列表新增可选 `cityId`，Ride 应在分页前按城市与其他条件筛选。列表和详情返回 `cityId`，可选返回 `cityName`。
+- RT4 详情增加可选的 `pickupPlace`、`dropoffPlace` 和 `trip.stops[].place`，结构为 `{name?:str,address?:str}`，经纬度仍在原字段。已有订单没有地址时保留坐标展示。
+- 待 App、Ride 和后台确认。报价应随选点保存名称、地址与坐标，下单时从报价写入订单地点快照，后台读取快照。当前前端和本地模拟已采用上述字段，正式接口需共同更新契约后验收。
+
+#### 订单分账联调草案
+
+- RT4 的订单列表和详情预留可选的 `settlement`，包含整数分字段 `driverNetCents`、`platformNetCents`，可选 `commissionRateBps`（例如 1000 表示 10%）和 `ruleVersion`。当前金额为该订单的入账减退款冲正。旧接口缺字段时，后台已完成订单的分账金额显示为「—」。
+- 本地演示按每笔已支付的乘客订单抽成 10%，平台抽成四舍五入到分，司机取得剩余金额。全额退款退还乘客原支付金额，并冲正该笔订单的司机收入和平台收入。同一行程里的拼车订单分别分账。
+- 正式联调由 Ride 在 WP2 支付时计算并保存分账结果和规则版本，在 WP3 退款时按原分账冲正，RT4 返回账务结果。后续若调整算法，已入账订单仍按支付时的分账记录处理。
 
 ## 业务代码边界
 
@@ -96,7 +124,7 @@ mvn -f backend/pom.xml -pl fleet -Pcontract-tests "-Dit.test=FleetDispatchCandid
 将 `ride-platform` 作为 GitHub 仓库根目录。流水线在针对 `main` 的拉取请求、合并队列及 `main` 推送时运行，也支持手动触发。
 
 - 后端执行 `mvn -f backend/pom.xml clean verify`，运行订单状态与拼车边界测试。随后在临时端口启动真实网关和骑行业务服务，验证 `/api/ride` 能正确转发。
-- 前端在 `admin-web` 执行 `npm ci`、`npm run build` 和 `npm run check:mobile`。移动端检查 manifest、页面注册和 Vue 源码，APK 构建仍由 HBuilderX 完成。
+- 前端在 `admin-web` 执行 `npm ci`、`npm run test:admin`、`npm run build` 和 `npm run check:mobile`。移动端检查 manifest、页面注册和 Vue 源码，APK 构建仍由 HBuilderX 完成。
 - `HTTP API contracts` 在独立 runner 上启动本次提交构建的六个服务，依次执行跨服务 JUnit 用例、车队 Failsafe 集成测试和 Node.js HTTP 测试。一组失败后仍会执行下一组。PR 的 Checks 显示结果，Actions 运行页提供分组日志和 `api-contract-reports` 测试报告。
 - `Java static analysis (SpotBugs)` 扫描后端编译产物，高置信度的缺陷会使这项检查失败。业务契约和静态分析结果目前供评审参考，`Merge gate` 继续只要求原有前后端检查通过。
 - 为 `main` 设置分支规则，要求通过拉取请求合并，并把 GitHub Actions 的 `Merge gate` 设为必需状态检查。待首次工作流运行后即可选择该检查。若主分支名称不同，更新工作流中对应分支。

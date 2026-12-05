@@ -2,7 +2,13 @@
   "name": "ride-admin-web",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "check:mobile": "node scripts/check-mobile.mjs" },
+  "scripts": {
+    "dev": "vite",
+    "dev:demo": "vite --mode demo",
+    "build": "vite build",
+    "test:admin": "node --test \"src/**/*.test.js\"",
+    "check:mobile": "node scripts/check-mobile.mjs"
+  },
   "dependencies": { "vue": "^3.5.0", "element-plus": "^2.9.0" },
   "devDependencies": { "vite": "^6.4.0", "@vitejs/plugin-vue": "^5.2.0" }
 }
