@@ -15,3 +15,5 @@ mvn -f backend/contract-tests/pom.xml test
 - 邮箱挑战使用隔离的测试邮箱。发额会写入账本，只可对专用测试账户运行。日志查询需预置匹配目标 ID 的审计记录。测试 ID 使用 URL 安全字符。
 
 车队绑定和派单候选仍由 `fleet` 模块的 `contract-tests` profile 验收，运行入口见项目 README。
+
+AC-12 的支付重试用例需要 `CONTRACT_FUNDED_PASSENGER_TOKEN` 和 `CONTRACT_PAYABLE_ORDER_ID`，令牌须属于该待支付订单的乘客，专用钱包须有足额余额。用例会扣款，每次运行前须重置订单和钱包。其余步骤见 [`tests/acceptance/ride-payment.md`](../../tests/acceptance/ride-payment.md)。

@@ -170,7 +170,7 @@
 | 分支 | 调用入口与输入 | 输出与验收 |
 | --- | --- | --- |
 | docs/api-contracts | 各端以分支名或接口编号定位契约；HTTP 使用 OpenAPI，事件与函数使用本文约定 | 调用双方评审确认方法、字段、错误、幂等、版本和验收；维护编号到对应测试的映射 |
-| ci/merge-checks | PR／合并队列 → CI；输入提交 SHA、PR 分支名和测试环境配置；命令 `node scripts/branch-plan.mjs <branch>`、`mvn -f backend/pom.xml clean verify` 及现有前端检查 | `Merge gate` 状态与日志；任一必需检查失败则失败；HTTP 业务验收对应服务和数据可用后接入 |
+| ci/merge-checks | PR／合并队列 → CI，执行 Maven 验证、网关冒烟、前端检查、HTTP 契约及 Java 静态分析。PR 另运行 `node scripts/branch-plan.mjs <branch>` | `Merge gate` 汇总后端和前端检查。HTTP 契约及静态分析分别报告结果，供评审查看 |
 | infra/local-compose | 开发者 → `docker compose -f deploy/compose.dev.yml up -d`；输入 MySQL/Nacos 现有环境变量；服务实例接受 `GET /actuator/health` | 容器健康、两组数据库初始化和可复用测试种子；在隔离环境验证初始化和重启 |
 | infra/mysql-ha | 服务 → 两组各自稳定 JDBC 入口；输入 `MYSQL_URL,MYSQL_USERNAME,MYSQL_PASSWORD`；验收分别切断每组主实例 | 单写主、切换后新连接可提交，旧主禁止写；订单和流水可按业务键核对 |
 | infra/redis-sentinel | identity、fleet → Sentinel；选择 `redis-sentinel` profile，输入 `REDIS_SENTINEL_NODES` 、`REDIS_SENTINEL_MASTER`、`REDIS_SENTINEL_PASSWORD`、`REDIS_PASSWORD` | 故障后能解析新主并恢复读写；验证码与在线信息按既定 TTL 处理 |

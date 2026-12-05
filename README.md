@@ -125,6 +125,17 @@ mvn -f backend/pom.xml -pl fleet -Pcontract-tests "-Dit.test=FleetDispatchCandid
 
 - 后端执行 `mvn -f backend/pom.xml clean verify`，运行订单状态与拼车边界测试。随后在临时端口启动真实网关和骑行业务服务，验证 `/api/ride` 能正确转发。
 - 前端在 `admin-web` 执行 `npm ci`、`npm run test:admin`、`npm run build` 和 `npm run check:mobile`。移动端检查 manifest、页面注册和 Vue 源码，APK 构建仍由 HBuilderX 完成。
+- `HTTP API contracts` 在独立 runner 上启动本次提交构建的六个服务，依次执行跨服务 JUnit 用例、车队 Failsafe 集成测试和 Node.js HTTP 测试。一组失败后仍会执行下一组。PR 的 Checks 显示结果，Actions 运行页提供分组日志和 `api-contract-reports` 测试报告。
+- `Java static analysis (SpotBugs)` 扫描后端编译产物，高置信度的缺陷会使这项检查失败。业务契约和静态分析结果目前供评审参考，`Merge gate` 继续只要求原有前后端检查通过。
 - 为 `main` 设置分支规则，要求通过拉取请求合并，并把 GitHub Actions 的 `Merge gate` 设为必需状态检查。待首次工作流运行后即可选择该检查。若主分支名称不同，更新工作流中对应分支。
 
 当前流水线的交付步骤为合并后重新测试和构建。部署地址、凭据及发布流程由部署环境决定。
+
+本地复现全部接口检查需要 JDK 17、Maven、Node.js 和 Python 3.8+。在仓库根目录运行：
+
+```sh
+mvn -f backend/pom.xml -DskipTests package
+python scripts/run-api-contracts.py
+```
+
+脚本使用本机 18080–18085 端口和 `local` profile，等待六个服务健康后发送 HTTP 请求，结束时关闭服务。[CI 测试输入](tests/contract/ci-fixtures.json)列出了各角色、订单和城市的示例值，可通过同名环境变量覆盖。当前业务服务仍是骨架，业务契约会报告失败。功能分支实现接口时，需要在隔离服务中准备对应的测试数据，并为测试账号签发有效令牌。支付、取消、发额等场景每次运行前都需要恢复初始数据。
