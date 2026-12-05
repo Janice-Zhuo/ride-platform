@@ -7,7 +7,7 @@
 | 分支 | 层级与范围 | 最少验收场景 |
 | --- | --- | --- |
 | docs/api-contracts | 契约校验 | 核对编号唯一、提供方与消费方均存在；可用的 OpenAPI 路径、方法、参数和响应与评审文档一致 |
-| ci/merge-checks | CI 工作流验收 | 分别模拟后端、前端、已接入的契约任务失败；Merge gate 均失败，全部成功时通过 |
+| ci/merge-checks | CI 工作流验收 | 后端或前端失败时 Merge gate 失败，两项都成功时通过。HTTP 契约和静态分析在 PR 中独立报告结果 |
 | feat/gateway-routing | 网关组件验收 GW1–GW2 | 透传认证和幂等头；保留业务状态及 SSE 流；未知路径 404；内网路径不转发；无下游 503；超时 504 |
 | feat/identity-email-auth | 单元 ID6；HTTP ID1–ID5 | 邮件以测试替身捕获验证码；正确登录、错码、超期、同码重试、发送限频、注销后令牌失效；修改资料不能改角色 |
 | feat/fleet-driver-review | 单元状态机；HTTP FR1–FR4 | 待审重复请求冲突；退回必须有理由；退回可重提；旧申请不可覆盖新申请；审核前不能上线 |
@@ -49,6 +49,6 @@
 
 - 订单转换、拼车边界：[RideRulesTest.java](../backend/ride/src/test/java/edu/nwpu/ride/ride/domain/RideRulesTest.java)。
 - 车队 HTTP：[车辆绑定与解绑](contract/fleet-vehicle-binding.test.mjs)、[派单候选](contract/fleet-dispatch-candidates.test.mjs)。运行命令和候选种子见 [项目 README](../README.md)。绑定套件需要 `CONTRACT_BASE_URL`、`CONTRACT_ADMIN_TOKEN`、`CONTRACT_DRIVER_A_ID`、`CONTRACT_DRIVER_B_ID`、`CONTRACT_VEHICLE_ID`，以及一辆初始未绑定的专用测试车。
-- 当前集成冒烟：[网关转发到 ride-service](../scripts/check-gateway.sh)；[现有 CI](../.github/workflows/ci.yml) 已执行 Maven 验证和网关冒烟。
+- 网关冒烟检查[网关转发到 ride-service](../scripts/check-gateway.sh)。[CI 工作流](../.github/workflows/ci.yml)另外运行[跨服务 JUnit 契约](../backend/contract-tests/README.md)、车队 Failsafe 集成测试和上述 Node.js 用例。各组执行结果可在 PR 的 `HTTP API contracts` 检查中查看。
 
-表中的其余项是待实现的用例。接口验收应使用测试环境中的实际提供方；前端分支可复用契约响应做组件测试。用例缺少服务或种子数据时应明确报告所缺前置条件。
+分支验收清单也列出了待实现的场景。接口验收应使用测试环境中的实际提供方；前端分支可复用契约响应做组件测试。用例缺少服务或种子数据时应明确报告所缺前置条件。
