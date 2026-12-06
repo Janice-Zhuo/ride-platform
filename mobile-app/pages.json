@@ -1,3 +1,182 @@
 {
-  "pages": [{ "path": "pages/index/index", "style": { "navigationBarTitleText": "网约车实训" } }]
+  "pages": [
+    {
+      "path": "pages/launch/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "长安出行",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f4f6ff",
+        "disableScroll": true
+      }
+    },
+    {
+      "path": "pages/login/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "长安出行",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "长安出行"
+      }
+    },
+    {
+      "path": "pages/messages/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "消息",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/trips/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "行程",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "我的",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/ride-address/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "选择地址",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/ride-confirm/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "确认叫车",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/driver-qualification/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "司机资质",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/driver-workbench/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "司机工作台",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/driver-earnings/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "司机收入",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/driver-trip/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "接送行程",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/trip-active/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "当前行程",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/trip-detail/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "行程详情",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/wallet/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "余额与流水",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/guide/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "用户指南",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
+      "path": "pages/guide/detail",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "指南详情",
+        "navigationBarTextStyle": "black"
+      }
+    }
+  ],
+  "globalStyle": {
+    "backgroundColor": "#f1f4fb",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "position": "bottom",
+    "color": "#4f5d79",
+    "selectedColor": "#2345e6",
+    "backgroundColor": "#fcfdff",
+    "borderStyle": "white",
+    "height": "58px",
+    "fontSize": "12px",
+    "iconWidth": "23px",
+    "spacing": "4px",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/messages/index",
+        "text": "消息",
+        "iconPath": "static/tabbar/messages.png",
+        "selectedIconPath": "static/tabbar/messages-active.png"
+      },
+      {
+        "pagePath": "pages/trips/index",
+        "text": "行程",
+        "iconPath": "static/tabbar/trips.png",
+        "selectedIconPath": "static/tabbar/trips-active.png"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/profile.png",
+        "selectedIconPath": "static/tabbar/profile-active.png"
+      }
+    ]
+  }
 }
