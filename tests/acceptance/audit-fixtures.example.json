@@ -1,0 +1,478 @@
+{
+  "YS-01": {
+    "cityId": "city-01",
+    "newPerKmCents": 300,
+    "expectedSoloCents": 1500
+  },
+  "YS-02": {
+    "cityId": "city-02",
+    "origin": {
+      "keyword": "起点",
+      "placeId": "place-a",
+      "point": {
+        "latitude": 34.25,
+        "longitude": 108.95
+      }
+    },
+    "destination": {
+      "keyword": "终点",
+      "placeId": "place-b",
+      "point": {
+        "latitude": 34.27,
+        "longitude": 108.98
+      }
+    },
+    "via": {
+      "latitude": 34.26,
+      "longitude": 108.96
+    },
+    "timeoutPoint": {
+      "latitude": 34.29,
+      "longitude": 109
+    },
+    "distanceMeters": 2000,
+    "durationSeconds": 600,
+    "pricingVersion": 3,
+    "fareCents": {
+      "SOLO": 1000,
+      "POOL": 800
+    }
+  },
+  "YS-05": {
+    "orderId": "order-05",
+    "deadlineAt": "2026-12-05T02:00:00.000Z",
+    "afterDeadline": "2026-12-05T03:00:00.000Z"
+  },
+  "YS-07": {
+    "arrived": "order-07-before",
+    "onboard": "order-07-after"
+  },
+  "YS-08": {
+    "tripId": "trip-08",
+    "orderA": "pool-08-a",
+    "orderB": "pool-08-b"
+  },
+  "YS-09": {
+    "shortTripId": "09-capacity-full",
+    "accept": {
+      "expectedTripId": "09-accept-chosen",
+      "role": "POOL_GUEST",
+      "query": {
+        "orderId": "09-accept-order",
+        "cityId": "city-09-accept",
+        "vehicleType": "ECONOMY",
+        "pickup": {
+          "latitude": 34.25,
+          "longitude": 108.95
+        },
+        "dropoff": {
+          "latitude": 34.27,
+          "longitude": 108.98
+        },
+        "seatCount": 1,
+        "maxWaitSeconds": 600,
+        "maxDetourMeters": 2000,
+        "maxDelaySeconds": 600
+      },
+      "expectedSeats": [
+        2,
+        1,
+        2
+      ],
+      "expectedStops": [
+        [
+          "prior-09",
+          "PICKUP"
+        ],
+        [
+          "09-accept-order",
+          "PICKUP"
+        ],
+        [
+          "prior-09",
+          "DROPOFF"
+        ],
+        [
+          "09-accept-order",
+          "DROPOFF"
+        ]
+      ]
+    },
+    "capacity": {
+      "expectedTripId": "09-capacity-chosen",
+      "role": "POOL_GUEST",
+      "query": {
+        "orderId": "09-capacity-order",
+        "cityId": "city-09-capacity",
+        "vehicleType": "ECONOMY",
+        "pickup": {
+          "latitude": 34.25,
+          "longitude": 108.95
+        },
+        "dropoff": {
+          "latitude": 34.27,
+          "longitude": 108.98
+        },
+        "seatCount": 1,
+        "maxWaitSeconds": 600,
+        "maxDetourMeters": 2000,
+        "maxDelaySeconds": 600
+      }
+    },
+    "reject": {
+      "expectedTripId": "09-reject-chosen",
+      "role": "POOL_GUEST",
+      "query": {
+        "orderId": "09-reject-order",
+        "cityId": "city-09-reject",
+        "vehicleType": "ECONOMY",
+        "pickup": {
+          "latitude": 34.25,
+          "longitude": 108.95
+        },
+        "dropoff": {
+          "latitude": 34.27,
+          "longitude": 108.98
+        },
+        "seatCount": 1,
+        "maxWaitSeconds": 600,
+        "maxDetourMeters": 2000,
+        "maxDelaySeconds": 600
+      }
+    },
+    "expire": {
+      "expectedTripId": "09-expire-chosen",
+      "role": "POOL_GUEST",
+      "query": {
+        "orderId": "09-expire-order",
+        "cityId": "city-09-expire",
+        "vehicleType": "ECONOMY",
+        "pickup": {
+          "latitude": 34.25,
+          "longitude": 108.95
+        },
+        "dropoff": {
+          "latitude": 34.27,
+          "longitude": 108.98
+        },
+        "seatCount": 1,
+        "maxWaitSeconds": 600,
+        "maxDetourMeters": 2000,
+        "maxDelaySeconds": 600
+      }
+    }
+  },
+  "YS-10": {
+    "tripId": "trip-10",
+    "sharedSegment": "overlap",
+    "candidates": [
+      {
+        "role": "PASSENGER",
+        "orderId": "pool-10-A",
+        "stops": [
+          {
+            "sequence": 1,
+            "orderId": "prior-10",
+            "type": "PICKUP",
+            "point": {
+              "latitude": 34.25,
+              "longitude": 108.95
+            },
+            "status": "COMPLETED"
+          },
+          {
+            "sequence": 2,
+            "orderId": "pool-10-A",
+            "type": "PICKUP",
+            "point": {
+              "latitude": 34.25,
+              "longitude": 108.95
+            },
+            "status": "PENDING"
+          },
+          {
+            "sequence": 3,
+            "orderId": "pool-10-A",
+            "type": "DROPOFF",
+            "point": {
+              "latitude": 34.27,
+              "longitude": 108.98
+            },
+            "status": "PENDING"
+          },
+          {
+            "sequence": 4,
+            "orderId": "prior-10",
+            "type": "DROPOFF",
+            "point": {
+              "latitude": 34.27,
+              "longitude": 108.98
+            },
+            "status": "PENDING"
+          }
+        ]
+      },
+      {
+        "role": "OTHER_PASSENGER",
+        "orderId": "pool-10-B",
+        "stops": [
+          {
+            "sequence": 1,
+            "orderId": "prior-10",
+            "type": "PICKUP",
+            "point": {
+              "latitude": 34.25,
+              "longitude": 108.95
+            },
+            "status": "COMPLETED"
+          },
+          {
+            "sequence": 2,
+            "orderId": "pool-10-B",
+            "type": "PICKUP",
+            "point": {
+              "latitude": 34.25,
+              "longitude": 108.95
+            },
+            "status": "PENDING"
+          },
+          {
+            "sequence": 3,
+            "orderId": "pool-10-B",
+            "type": "DROPOFF",
+            "point": {
+              "latitude": 34.27,
+              "longitude": 108.98
+            },
+            "status": "PENDING"
+          },
+          {
+            "sequence": 4,
+            "orderId": "prior-10",
+            "type": "DROPOFF",
+            "point": {
+              "latitude": 34.27,
+              "longitude": 108.98
+            },
+            "status": "PENDING"
+          }
+        ]
+      }
+    ]
+  },
+  "YS-11": {
+    "orderA": "pool-11-a",
+    "orderB": "pool-11-b",
+    "roleA": "POOL_CANCEL",
+    "roleB": "POOL_REMAIN"
+  },
+  "YS-12": {
+    "approvedRule": null,
+    "cityId": "city-12",
+    "roleA": "POOL_PAYER_A",
+    "roleB": "POOL_PAYER_B"
+  },
+  "YS-13": {
+    "role": "GRANT_OWNER",
+    "accountId": "wallet-13",
+    "auditFilter": {
+      "targetId": "wallet-13",
+      "action": "GRANT"
+    }
+  },
+  "YS-14": {
+    "role": "INVALID_GRANT_OWNER",
+    "accountId": "wallet-14"
+  },
+  "YS-15": {
+    "role": "TOPUP_OWNER",
+    "accountId": "wallet-15",
+    "orderId": "order-15"
+  },
+  "YS-17": {
+    "role": "REFUND_AUDIT_OWNER",
+    "driverRole": "REFUND_AUDIT_DRIVER",
+    "orderId": "order-17-b",
+    "range": {
+      "from": "2020-01-01T00:00:00Z",
+      "to": "2099-01-01T00:00:00Z"
+    },
+    "incomeAdjustmentCents": -720,
+    "auditFilter": {
+      "targetId": "order-17-b",
+      "action": "REFUND"
+    }
+  },
+  "YS-18": {
+    "passengers": [
+      {
+        "role": "HISTORY_PASSENGER_A",
+        "balanceCents": 300,
+        "entryIds": [
+          "wallet-18-A"
+        ]
+      },
+      {
+        "role": "HISTORY_PASSENGER_B",
+        "balanceCents": 600,
+        "entryIds": [
+          "wallet-18-B"
+        ]
+      }
+    ],
+    "drivers": [
+      {
+        "role": "HISTORY_DRIVER_A",
+        "entries": [
+          {
+            "entryId": "18-A1",
+            "createdAt": "2026-12-05T01:00:00.000Z",
+            "amountCents": 100
+          },
+          {
+            "entryId": "18-A2",
+            "createdAt": "2026-12-05T02:00:00.000Z",
+            "amountCents": 200
+          },
+          {
+            "entryId": "18-A3",
+            "createdAt": "2026-12-05T03:00:00.000Z",
+            "amountCents": 300
+          }
+        ]
+      },
+      {
+        "role": "HISTORY_DRIVER_B",
+        "entries": [
+          {
+            "entryId": "18-B1",
+            "createdAt": "2026-12-05T01:00:00.000Z",
+            "amountCents": 200
+          },
+          {
+            "entryId": "18-B2",
+            "createdAt": "2026-12-05T02:00:00.000Z",
+            "amountCents": 400
+          },
+          {
+            "entryId": "18-B3",
+            "createdAt": "2026-12-05T03:00:00.000Z",
+            "amountCents": 600
+          }
+        ]
+      }
+    ],
+    "ranges": [
+      {
+        "from": "2026-12-05T01:00:00.000Z",
+        "to": "2026-12-05T03:00:00.000Z"
+      },
+      {
+        "from": "2026-12-05T02:00:00.000Z",
+        "to": "2026-12-05T03:00:00.000Z"
+      }
+    ]
+  },
+  "YS-19": {
+    "role": "NEW_DRIVER",
+    "driverId": "driver-19",
+    "vehicleId": "vehicle-19",
+    "application": {
+      "realName": "测试司机",
+      "licenseNumber": "FIXTURE19",
+      "licenseImageUrl": "https://fixture.invalid/license",
+      "identityImageUrl": "https://fixture.invalid/id"
+    },
+    "auditFilter": {
+      "targetId": "driver-19",
+      "action": "DRIVER_REVIEW"
+    }
+  },
+  "YS-20": {
+    "plateNo": "陕A12001",
+    "drivers": [
+      "driver-20-a",
+      "driver-20-b"
+    ]
+  },
+  "YS-21": {
+    "role": "LOCATION_DRIVER",
+    "driverId": "driver-21",
+    "eventType": "DRIVER_OCCUPANCY_CHANGED",
+    "baseVersion": 100,
+    "query": {
+      "cityId": "city-21",
+      "pickup": {
+        "latitude": 34.25,
+        "longitude": 108.95
+      },
+      "radiusMeters": 1000,
+      "limit": 10
+    },
+    "oldPoint": {
+      "latitude": 34.27,
+      "longitude": 108.98
+    },
+    "equidistant": [
+      "tie-A",
+      "tie-B"
+    ]
+  },
+  "YS-22": {
+    "driverId": "driver-22",
+    "vehicleId": "vehicle-22",
+    "role": "GATEWAY_PAYER",
+    "orderId": "order-22"
+  },
+  "YS-23": {
+    "roleA": "SSE_PASSENGER_A",
+    "roleB": "SSE_PASSENGER_B",
+    "driverRole": "SSE_DRIVER",
+    "driverId": "driver-23",
+    "tripId": "trip-23",
+    "orderId": "order-23",
+    "passengerId": "passenger-23",
+    "expiredCursor": "expired-test-cursor",
+    "orderEventType": "ORDER_STATUS_CHANGED",
+    "locationEventType": "DRIVER_LOCATION_UPDATED",
+    "point": {
+      "latitude": 34.25,
+      "longitude": 108.95
+    }
+  },
+  "YS-24": {
+    "email": "acceptance24@example.invalid",
+    "mailboxFile": "mailbox-24.jsonl"
+  },
+  "YS-25": {
+    "city": "city-25-a",
+    "otherCity": "city-25-b"
+  },
+  "YS-26": {
+    "event": {
+      "type": "DRIVER_REVIEWED",
+      "data": {
+        "actorId": "admin-26",
+        "action": "DRIVER_REVIEW",
+        "targetType": "DRIVER",
+        "targetId": "driver-26",
+        "result": "SUCCESS"
+      }
+    },
+    "incidentId": "incident-26",
+    "resolutionAuditFilter": {
+      "targetId": "incident-26",
+      "action": "INCIDENT_RESOLUTION"
+    }
+  },
+  "YS-27": {
+    "cityId": "city-27",
+    "driverId": "driver-27",
+    "applicationId": "application-27",
+    "vehicleId": "vehicle-27",
+    "driverRole": "E2E_DRIVER",
+    "passengerRole": "E2E_PASSENGER",
+    "auditTarget": "ORDER",
+    "refundAction": "REFUND"
+  }
+}
