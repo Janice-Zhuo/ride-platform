@@ -4,5 +4,23 @@
   "versionName": "0.1.0",
   "versionCode": 100,
   "vueVersion": "3",
-  "app-plus": { "usingComponents": true }
+  "app-plus": {
+    "usingComponents": true,
+    "splashscreen": {
+      "alwaysShowBeforeRender": true,
+      "autoclose": true,
+      "waiting": false
+    },
+    "distribute": {
+      "splashscreen": {
+        "androidStyle": "default",
+        "android": {
+          "hdpi": "static/launch/android-hdpi.png",
+          "xhdpi": "static/launch/android-xhdpi.png",
+          "xxhdpi": "static/launch/android-xxhdpi.png"
+        },
+        "androidNavigationBarColor": "#f4f6ff"
+      }
+    }
+  }
 }
