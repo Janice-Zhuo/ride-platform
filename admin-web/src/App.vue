@@ -1,51 +1,106 @@
 <script setup>
-import { ref } from 'vue'
-import { ElButton, ElTable, ElTableColumn } from 'element-plus'
-import 'element-plus/es/components/button/style/css'
-import 'element-plus/es/components/table/style/css'
-import 'element-plus/es/components/table-column/style/css'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { isDemo } from './api/http.js'
+import { canAccess, restoreSession, session, signOut } from './auth/session.js'
+import LoginView from './views/LoginView.vue'
+import DiagnosticsView from './views/DiagnosticsView.vue'
 
-const service = ref('')
-const status = ref('')
-const sections = [
-  ['identity', '账号与权限', '管理员登录、乘客资料与角色权限'],
-  ['fleet', '司机与车辆', '资质审核、车辆档案与绑定'],
-  ['ride', '订单与账务', '独享订单、拼车行程、余额发放与退款'],
-  ['operations', '运营配置', '开城、计价与用户指南'],
+const pages = import.meta.glob(['./views/FleetView.vue', './views/OrdersView.vue', './views/OperationsView.vue'])
+const routes = [
+  { path: '/', name: '服务诊断', component: DiagnosticsView },
+  ...[
+    ['/fleet', '司机与车辆', 'admin:fleet', 'FleetView'],
+    ['/orders', '订单与账务', 'admin:orders', 'OrdersView'],
+    ['/operations', '运营配置与审计', 'admin:operations', 'OperationsView'],
+  ].flatMap(([path, name, permission, view]) => {
+    const load = pages['./views/' + view + '.vue']
+    return load ? [{ path, name, permission, component: defineAsyncComponent(load) }] : []
+  }),
 ]
-async function check(id) {
-  service.value = id
-  status.value = '正在检查…'
+
+const locationHash = ref('/')
+const initializing = ref(true)
+const logoutMessage = ref('')
+const currentPath = computed(() => locationHash.value.split('?')[0])
+const currentRoute = computed(() => routes.find((route) => route.path === currentPath.value))
+const menu = computed(() => routes.filter((route) => canAccess(session.value, route.permission)))
+const allowed = computed(() => currentRoute.value && canAccess(session.value, currentRoute.value.permission))
+
+function readHash() {
+  locationHash.value = window.location.hash.slice(1) || '/'
+}
+
+function navigate(path) {
+  window.location.hash = path
+  readHash()
+}
+
+watch([initializing, session, currentPath], () => {
+  if (initializing.value) return
+  if (!session.value && currentPath.value !== '/login') {
+    const query = new URLSearchParams({ next: currentPath.value })
+    navigate('/login?' + query)
+  }
+  if (session.value && currentPath.value === '/login') {
+    const requested = new URLSearchParams(locationHash.value.split('?')[1]).get('next')
+    navigate(menu.value.find((route) => route.path === requested)?.path || '/')
+  }
+})
+
+async function logout() {
+  logoutMessage.value = ''
   try {
-    const response = await fetch('/api/' + id)
-    if (!response.ok) throw new Error(String(response.status))
-    const result = await response.json()
-    if (service.value === id) status.value = result.service + ' 已连接。'
+    await signOut()
   } catch {
-    if (service.value === id) status.value = '连接失败，请检查网关和对应服务。'
+    logoutMessage.value = '已清除本地会话。服务端退出请求未成功，请检查连接。'
   }
 }
+
+onMounted(async () => {
+  readHash()
+  window.addEventListener('hashchange', readHash)
+  await restoreSession()
+  initializing.value = false
+})
+
+onUnmounted(() => window.removeEventListener('hashchange', readHash))
 </script>
 
 <template>
-  <main class="workspace">
-    <h1>网约车运营后台</h1>
-    <el-table :data="sections">
-      <el-table-column label="模块" min-width="135">
-        <template #default="{ row }">{{ row[1] }}</template>
-      </el-table-column>
-      <el-table-column label="功能范围" min-width="240">
-        <template #default="{ row }">{{ row[2] }}</template>
-      </el-table-column>
-      <el-table-column width="120">
-        <template #default="{ row }"><el-button @click="check(row[0])">检查连接</el-button></template>
-      </el-table-column>
-    </el-table>
-    <p role="status">{{ status }}</p>
-  </main>
+  <main v-if="initializing" class="center-screen" aria-live="polite">正在检查会话…</main>
+  <LoginView v-else-if="!session" :notice="logoutMessage" @signed-in="logoutMessage = ''" />
+  <div v-else class="admin-layout">
+    <header class="topbar">
+      <a href="#/" class="site-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>网约车运营后台</span>
+      </a>
+      <div class="topbar-account">
+        <span class="account-avatar" aria-hidden="true">{{ session.profile.displayName?.slice(0, 1) || '管' }}</span>
+        <span>{{ session.profile.displayName || session.profile.email }}</span>
+        <button class="btn secondary" type="button" @click="logout">退出登录</button>
+      </div>
+    </header>
+    <aside class="sidebar">
+      <nav class="primary-nav" aria-label="后台导航">
+        <a
+          v-for="route in menu"
+          :key="route.path"
+          :href="'#' + route.path"
+          :aria-current="route.path === currentPath ? 'page' : undefined"
+        >{{ route.name }}</a>
+      </nav>
+      <div v-if="isDemo" class="demo-mode">本地演示模式</div>
+    </aside>
+    <main class="workspace">
+      <Suspense v-if="allowed">
+        <component :is="currentRoute.component" :key="currentRoute.path" />
+        <template #fallback><p class="notice" role="status">正在加载页面…</p></template>
+      </Suspense>
+      <section v-else class="panel">
+        <h1>{{ currentRoute ? '无权访问此页面' : '页面不存在' }}</h1>
+        <a class="btn secondary" href="#/">返回服务诊断</a>
+      </section>
+    </main>
+  </div>
 </template>
-
-<style scoped>
-.workspace { max-width: 920px; margin: 56px auto; padding: 0 24px; }
-h1 { font: 600 28px system-ui; }
-</style>
