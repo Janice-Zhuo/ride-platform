@@ -52,3 +52,5 @@
 - 网关冒烟检查[网关转发到 ride-service](../scripts/check-gateway.sh)。[CI 工作流](../.github/workflows/ci.yml)另外运行[跨服务 JUnit 契约](../backend/contract-tests/README.md)、车队 Failsafe 集成测试和上述 Node.js 用例。各组执行结果可在 PR 的 `HTTP API contracts` 检查中查看。
 
 分支验收清单也列出了待实现的场景。接口验收应使用测试环境中的实际提供方；前端分支可复用契约响应做组件测试。用例缺少服务或种子数据时应明确报告所缺前置条件。
+
+专项审计验收已按模块扩展为 8 个测试文件、30 个顶层测试，对应 YS-01～YS-27。[运行说明和场景映射](acceptance/audit-run.md)列出服务地址、账号、种子、组件适配器与实际验证结果。每次重跑前恢复隔离数据，在仓库根目录运行 `node --env-file=.env.acceptance --test --test-reporter=tap "tests/acceptance/*.test.mjs"`。
