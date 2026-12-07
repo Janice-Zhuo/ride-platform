@@ -2,12 +2,18 @@
 
 接口编号对应 [分支接口契约](../docs/branch-interfaces.md)。接口提供方维护接口验收，调用方维护请求组装、错误处理和 UI 行为测试。单元测试与接口验收随功能分支提交。集成测试放在 `test/e2e-load-failover` 负责的目录，可在各条链路具备条件时分别接入。
 
+## 并行开发阶段
+
+在仓库根目录运行 `mvn -f backend/pom.xml test` 执行后端模块测试。只验证当前分支负责的模块时，例如行程模块，可运行 `mvn -f backend/pom.xml -pl ride -am test`。接口验收测试随对应模块提交，使用真实入口与业务逻辑，用契约替身处理跨模块调用，并通过夹具初始化测试状态。下表列出需要补齐和核对的验收场景。
+
+PR 的 Independent backend tests 与前端检查进入 Merge gate。跨服务 HTTP 套件与网关跨服务冒烟测试在本阶段暂停执行。当 CI 能稳定启动真实依赖、初始化测试数据并重复通过套件后，恢复跨服务作业并接入 Merge gate。恢复前可在准备好的环境中运行 `python3 scripts/run-api-contracts.py`。
+
 ## 分支验收清单
 
 | 分支 | 层级与范围 | 最少验收场景 |
 | --- | --- | --- |
 | docs/api-contracts | 契约校验 | 核对编号唯一、提供方与消费方均存在；可用的 OpenAPI 路径、方法、参数和响应与评审文档一致 |
-| ci/merge-checks | CI 工作流验收 | 后端或前端失败时 Merge gate 失败，两项都成功时通过。HTTP 契约和静态分析在 PR 中独立报告结果 |
+| ci/merge-checks | CI 工作流验收 | 后端或前端失败时 Merge gate 失败，两项都成功时通过。静态分析在 PR 中独立报告结果 |
 | feat/gateway-routing | 网关组件验收 GW1–GW2 | 透传认证和幂等头；保留业务状态及 SSE 流；未知路径 404；内网路径不转发；无下游 503；超时 504 |
 | feat/identity-email-auth | 单元 ID6；HTTP ID1–ID5 | 邮件以测试替身捕获验证码；正确登录、错码、超期、同码重试、发送限频、注销后令牌失效；修改资料不能改角色 |
 | feat/fleet-driver-review | 单元状态机；HTTP FR1–FR4 | 待审重复请求冲突；退回必须有理由；退回可重提；旧申请不可覆盖新申请；审核前不能上线 |
