@@ -13,6 +13,23 @@ permissions:
   contents: read
 
 jobs:
+  branch-plan:
+    name: Branch plan (merge gate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node --test scripts/branch-plan.test.mjs
+      - name: Validate pull request branch
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: node scripts/branch-plan.mjs "$PR_BRANCH"
+
   backend:
     name: Backend tests and gateway smoke
     runs-on: ubuntu-latest
@@ -34,6 +51,12 @@ jobs:
 
   api-contracts:
     name: HTTP API contracts
+    env:
+      PLATFORM_KAFKA_ENABLED: 'true'
+      MYSQL_ROOT_PASSWORD: ci-unused
+      NACOS_AUTH_TOKEN: ci-unused
+      NACOS_AUTH_IDENTITY_KEY: ci-unused
+      NACOS_AUTH_IDENTITY_VALUE: ci-unused
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -51,6 +74,16 @@ jobs:
           node-version: '24'
       - name: Package services from this revision
         run: mvn -B -ntp -f backend/pom.xml -DskipTests package
+      - name: Start isolated Kafka
+        run: |
+          docker compose -f deploy/compose.dev.yml up -d kafka
+          timeout 90 bash -c '
+            until docker compose -f deploy/compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list; do sleep 2; done
+          '
+          for topic in ride.driver-occupancy.v1 ops.audit.events.v1 ride.order.events.v1 fleet.driver-location.v1; do
+            docker compose -f deploy/compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+              --bootstrap-server localhost:9092 --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
+          done
       - name: Run all HTTP suites against isolated local services
         run: python3 scripts/run-api-contracts.py
       - name: Collect JUnit and integration test reports
@@ -59,6 +92,7 @@ jobs:
         with:
           name: api-contract-reports
           path: |
+            target/api-contract-reports/**
             backend/contract-tests/target/surefire-reports/TEST-*.xml
             backend/fleet/target/failsafe-reports/TEST-*.xml
 
@@ -103,13 +137,17 @@ jobs:
   merge-gate:
     name: Merge gate
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, frontend, api-contracts, static-analysis, branch-plan]
     if: ${{ always() }}
     steps:
-      - name: Require both jobs to succeed
+      - name: Require every job to succeed
         env:
-          BACKEND_RESULT: ${{ needs.backend.result }}
-          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
         run: |
-          printf 'Backend: %s\nFrontend: %s\n' "$BACKEND_RESULT" "$FRONTEND_RESULT"
-          test "$BACKEND_RESULT" = success && test "$FRONTEND_RESULT" = success
+          python3 - <<'PY'
+          import json, os, sys
+          jobs = json.loads(os.environ["JOB_RESULTS"])
+          for name, job in jobs.items():
+              print(f"{name} = {job['result']}")
+          sys.exit(0 if jobs and all(job["result"] == "success" for job in jobs.values()) else 1)
+          PY

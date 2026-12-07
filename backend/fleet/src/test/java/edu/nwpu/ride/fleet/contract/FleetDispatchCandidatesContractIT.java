@@ -33,8 +33,10 @@ class FleetDispatchCandidatesContractIT {
     void returnsOnlyEligibleDriversSortedByDistance() throws Exception {
         JsonNode candidates = search(QUERY);
         assertEquals(2, candidates.size());
-        double near = assertCandidate(candidates.get(0), "101", "501");
-        double far = assertCandidate(candidates.get(1), "102", "502");
+        double near = assertCandidate(candidates.get(0), fixture("NEAR_CANDIDATE_DRIVER_ID", "101"),
+                fixture("NEAR_CANDIDATE_VEHICLE_ID", "501"));
+        double far = assertCandidate(candidates.get(1), fixture("FAR_CANDIDATE_DRIVER_ID", "102"),
+                fixture("FAR_CANDIDATE_VEHICLE_ID", "502"));
         assertTrue(near >= 0 && near < far && far <= 1000);
     }
 
@@ -42,7 +44,8 @@ class FleetDispatchCandidatesContractIT {
     void appliesLimitAfterSorting() throws Exception {
         JsonNode candidates = search(queryWith("limit", 1));
         assertEquals(1, candidates.size());
-        assertCandidate(candidates.get(0), "101", "501");
+        assertCandidate(candidates.get(0), fixture("NEAR_CANDIDATE_DRIVER_ID", "101"),
+                fixture("NEAR_CANDIDATE_VEHICLE_ID", "501"));
     }
 
     @Test
@@ -86,6 +89,10 @@ class FleetDispatchCandidatesContractIT {
         JsonNode candidates = http.expectJson(http.send("POST", PATH, query, token), 200).path("candidates");
         assertTrue(candidates.isArray(), "candidates 必须为数组");
         return candidates;
+    }
+
+    private static String fixture(String name, String fallback) {
+        return System.getenv().getOrDefault("CONTRACT_" + name, fallback);
     }
 
     private double assertCandidate(JsonNode candidate, String driverId, String vehicleId) {
