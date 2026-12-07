@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 
 const cases = new Map(Object.entries({
   'docs/api-contracts': '核对 App、后台和后端对路由、权限、请求响应、错误码及幂等键的约定。',
+  'ci/independent-module-tests': '验证独立模块测试与合并门禁，并暂停跨服务 HTTP 套件。',
   'ci/merge-checks': '验证任一检查失败时 Merge gate 失败，全部成功时通过。',
   'feat/gateway-routing': '验证已注册服务可转发，无权限请求被拒绝，下游不可用时返回明确错误。',
   'feat/identity-email-auth': '验证正确验证码登录、过期与重复使用被拒绝、发送限频及角色权限。',
