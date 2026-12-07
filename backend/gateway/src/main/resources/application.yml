@@ -23,6 +23,11 @@ spring:
               uri: ${FLEET_SERVICE_URI:http://localhost:8082}
               predicates:
                 - Path=/api/fleet,/api/fleet/**
+            - id: fleet-legacy-binding
+              uri: ${FLEET_SERVICE_URI:http://localhost:8082}
+              predicates:
+                - Path=/dev-api/driver-car/bind,/dev-api/driver-car/unbind
+                - Method=PUT
             - id: ride
               uri: ${RIDE_SERVICE_URI:http://localhost:8083}
               predicates:

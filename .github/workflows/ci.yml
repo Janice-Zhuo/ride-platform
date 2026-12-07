@@ -51,6 +51,12 @@ jobs:
 
   api-contracts:
     name: HTTP API contracts
+    env:
+      PLATFORM_KAFKA_ENABLED: 'true'
+      MYSQL_ROOT_PASSWORD: ci-unused
+      NACOS_AUTH_TOKEN: ci-unused
+      NACOS_AUTH_IDENTITY_KEY: ci-unused
+      NACOS_AUTH_IDENTITY_VALUE: ci-unused
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,6 +74,16 @@ jobs:
           node-version: '24'
       - name: Package services from this revision
         run: mvn -B -ntp -f backend/pom.xml -DskipTests package
+      - name: Start isolated Kafka
+        run: |
+          docker compose -f deploy/compose.dev.yml up -d kafka
+          timeout 90 bash -c '
+            until docker compose -f deploy/compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list; do sleep 2; done
+          '
+          for topic in ride.driver-occupancy.v1 ops.audit.events.v1 ride.order.events.v1 fleet.driver-location.v1; do
+            docker compose -f deploy/compose.dev.yml exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+              --bootstrap-server localhost:9092 --create --if-not-exists --topic "$topic" --partitions 1 --replication-factor 1
+          done
       - name: Run all HTTP suites against isolated local services
         run: python3 scripts/run-api-contracts.py
       - name: Collect JUnit and integration test reports

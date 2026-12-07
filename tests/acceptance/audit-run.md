@@ -60,3 +60,7 @@ gateway-probe.mjs 会临时启动本地 gateway JAR 和只监听回环地址的�
 当前仓库只有业务骨架，尚无真实业务种子导入器、地图/派单/拼车测试适配器和测试邮箱适配器。CI 会明确报告这些缺失并失败。audit-fixtures.example.json 仅供编写初始化脚本参考。填入示例 ID 不能创建真实业务数据。YS-12 的分摊规则仍需业务评审后配置。
 
 GitHub main 的必需检查属于仓库设置。管理员需要将 Merge gate 加入分支保护或 ruleset，才能在 GitHub 合并操作中强制执行。本次只读查询因 GitHub API 403 限流而未能验证现有设置。
+
+默认隔离运行会通过身份服务签发管理员和两名乘客的令牌，并通过 HTTP 接口创建专用车辆、发布指南和草稿指南。每次运行都启动新的车队和运营进程，并使用临时身份存储及测试邮箱。配置自定义夹具、初始化脚本、测试邮箱或管理员令牌时，准备工作由自定义环境提供。
+
+GitHub Actions 在隔离 runner 上启动 Kafka 并设置 PLATFORM_KAFKA_ENABLED=true。开启该配置后，真实司机审核会发布 ops.audit.events.v1，运行器等待运营服务索引审核事件再执行契约。同一 applicationId 的审核重试使用同一个事件 ID。车队从 ride.driver-occupancy.v1 读取司机忙闲状态，只应用更高版本。当前两个服务的事件状态均保存在进程内。
