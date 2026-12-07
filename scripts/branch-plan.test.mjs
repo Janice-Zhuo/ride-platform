@@ -4,7 +4,7 @@ import { acceptanceCase, plannedBranches } from './branch-plan.mjs'
 
 test('all planned task branches have a valid name and a verification case', () => {
   const branches = plannedBranches()
-  assert.equal(branches.length, 32)
+  assert.equal(branches.length, 33)
   for (const branch of branches) {
     assert.match(branch, /^(docs|ci|feat|infra|test)\/[a-z0-9]+(?:-[a-z0-9]+)*$/)
     assert.ok(acceptanceCase(branch).trim())
