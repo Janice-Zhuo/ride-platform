@@ -50,3 +50,13 @@ gateway-probe.mjs 会临时启动本地 gateway JAR 和只监听回环地址的�
 - 真实本地 gateway JAR 的查询参数及请求头透传、未登记路径、内网路径拦截三条子测试通过。绑定和解绑旧路径实际均为 404，分别预期 200 和 204，两条失败。该结果要求补充网关历史路由实现。
 - 上轮真实 ride JAR 在 YS-03 第一步报价返回 404。完整业务环境的测试仍待接口实现与种子就绪。
 
+
+## CI 入口与环境预检
+
+`python scripts/run-api-contracts.py` 依次执行旧 JUnit、Fleet、Node 契约、验收环境预检和全部 30 个审计验收测试。文件串行执行，减少共享账号钱包的相互干扰。任一阶段失败都会使 HTTP API contracts 和 Merge gate 失败。报告及服务日志写入 target/api-contract-reports，并上传为 Actions artifact。
+
+`node scripts/check-acceptance-env.mjs` 可单独检查种子文件、测试邮箱、组件适配器与故障网关配置。CONTRACT_AUDIT_PREPARE 可指向仓库根目录相对路径或绝对路径的 Python 初始化脚本，运行器在服务就绪后、每套测试前执行它，并传入全部服务地址和测试环境变量。初始化脚本需要重置真实服务的订单、钱包、账号令牌、Kafka 消费状态和时钟数据。准备失败会记录失败状态并继续报告测试结果。
+
+当前仓库只有业务骨架，尚无真实业务种子导入器、地图/派单/拼车测试适配器和测试邮箱适配器。CI 会明确报告这些缺失并失败。audit-fixtures.example.json 仅供编写初始化脚本参考。填入示例 ID 不能创建真实业务数据。YS-12 的分摊规则仍需业务评审后配置。
+
+GitHub main 的必需检查属于仓库设置。管理员需要将 Merge gate 加入分支保护或 ruleset，才能在 GitHub 合并操作中强制执行。本次只读查询因 GitHub API 403 限流而未能验证现有设置。

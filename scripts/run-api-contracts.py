@@ -7,7 +7,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -46,20 +45,40 @@ def run_suites(urls):
     node_tests = sorted((ROOT / "tests/contract").glob("*.test.mjs"))
     if not node_tests:
         raise RuntimeError("No Node HTTP contract tests found")
+    acceptance_tests = sorted((ROOT / "tests/acceptance").glob("*.test.mjs"))
+    if not acceptance_tests:
+        raise RuntimeError("No audit acceptance tests found")
+    reports = ROOT / "target/api-contract-reports"
+    reports.mkdir(parents=True, exist_ok=True)
     suites = {
         "JUnit HTTP contracts": [*mvn, "-f", "backend/contract-tests/pom.xml", "-DfailIfNoTests=true", "test"],
         # The packaged fleet JAR is serving requests. Run both Failsafe goals without repackaging it.
         "Fleet integration contracts": [*mvn, "-f", "backend/fleet/pom.xml", "-Pcontract-tests",
                                        "test-compile", "failsafe:integration-test", "failsafe:verify"],
         "Node HTTP contracts": ["node", "--test", *node_tests],
+        "Acceptance environment": ["node", "scripts/check-acceptance-env.mjs"],
+        "Audit acceptance": ["node", "--test", "--test-concurrency=1",
+                             "--test-reporter=tap", "--test-reporter-destination=stdout",
+                             "--test-reporter=junit",
+                             f"--test-reporter-destination={reports / 'acceptance.xml'}",
+                             *acceptance_tests],
     }
     results = {}
     for name, command in suites.items():
         print(f"::group::{name}", flush=True)
-        results[name] = subprocess.run(command, cwd=ROOT, env=env).returncode
+        try:
+            prepare = env.get("CONTRACT_AUDIT_PREPARE")
+            if prepare:
+                subprocess.run([sys.executable, str((ROOT / prepare).resolve())],
+                               cwd=ROOT, env=env, timeout=120, check=True)
+            results[name] = subprocess.run(command, cwd=ROOT, env=env, timeout=600).returncode
+        except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+            print(f"{name}: {error}", file=sys.stderr)
+            results[name] = 1
         print("::endgroup::", flush=True)
     summary = "\n".join(f"- {name} — {'FAIL' if code else 'PASS'}" for name, code in results.items())
     print(summary)
+    (reports / "summary.txt").write_text(summary, encoding="utf-8")
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(path, "a", encoding="utf-8") as report:
             print(summary, file=report)
@@ -75,25 +94,26 @@ def main():
     env = {**os.environ, **routes, "NACOS_ENABLED": "false", "SPRING_PROFILES_ACTIVE": "local",
            "SERVER_ADDRESS": "127.0.0.1"}
     processes = {}
-    with tempfile.TemporaryDirectory() as directory:
-        try:
-            for name, port in SERVICES.items():
-                jar, = (ROOT / "backend" / name / "target").glob(f"{name}-service-*.jar")
-                with (Path(directory) / f"{name}.log").open("wb") as log:
-                    processes[name] = subprocess.Popen(
-                        ["java", "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", jar],
-                        env={**env, "SERVER_PORT": str(port)}, stdout=log, stderr=subprocess.STDOUT)
-            wait_for_services(processes, urls)
-            return run_suites(urls)
-        except Exception:
-            for log in sorted(Path(directory).glob("*.log")):
-                print(log.name, log.read_text(encoding="utf-8", errors="replace")[-4000:], file=sys.stderr)
-            raise
-        finally:
-            for process in processes.values():
-                process.kill()
-            for process in processes.values():
-                process.wait()
+    directory = ROOT / "target/api-contract-reports/services"
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        for name, port in SERVICES.items():
+            jar, = (ROOT / "backend" / name / "target").glob(f"{name}-service-*.jar")
+            with (Path(directory) / f"{name}.log").open("wb") as log:
+                processes[name] = subprocess.Popen(
+                    ["java", "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", jar],
+                    env={**env, "SERVER_PORT": str(port)}, stdout=log, stderr=subprocess.STDOUT)
+        wait_for_services(processes, urls)
+        return run_suites(urls)
+    except Exception:
+        for log in sorted(Path(directory).glob("*.log")):
+            print(log.name, log.read_text(encoding="utf-8", errors="replace")[-4000:], file=sys.stderr)
+        raise
+    finally:
+        for process in processes.values():
+            process.kill()
+        for process in processes.values():
+            process.wait()
 
 
 if __name__ == "__main__":
