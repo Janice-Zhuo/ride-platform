@@ -8,6 +8,7 @@ import {
 } from '../../services/demo-auth.js'
 import { demoOrder, isTripInProgress, orderFilters, selectedOrderFilter } from '../../services/demo-ride.js'
 import { formatWalletAmount, getDemoWallet } from '../../services/demo-wallet.js'
+import { campaignsFor, campaignUrl } from '../../services/demo-campaigns.js'
 
 const orderShortcutIcons = {
   trip: '/static/floating-tabs/trips-active.png',
@@ -24,6 +25,7 @@ const avatars = [
 const session = ref(null)
 const screen = ref('main')
 const openedHelp = ref(-1)
+const profileCampaigns = campaignsFor('profile')
 
 const pageTitles = {
   main: '我的', edit: '编辑资料', email: '换绑邮箱',
@@ -86,6 +88,11 @@ function openWallet() {
     url: '/pages/wallet/index',
     fail: () => uni.showToast({ title: '暂时无法打开钱包，请重试', icon: 'none' }),
   })
+}
+
+function openCampaign(item) {
+  if (item.action === 'driver') return openDriverQualification()
+  uni.navigateTo({ url: campaignUrl(item.id), fail: () => uni.showToast({ title: '暂时无法打开活动', icon: 'none' }) })
 }
 
 function openGuide() {
@@ -266,6 +273,14 @@ onBackPress(() => {
           </button>
         </view>
 
+        <text class="group-title" role="heading" aria-level="2">精选活动</text>
+        <scroll-view class="profile-campaign-scroll" scroll-x :show-scrollbar="false">
+          <view class="profile-campaign-list">
+            <button v-for="item in profileCampaigns" :key="item.id" class="profile-campaign" :aria-label="item.title" @click="openCampaign(item)"><image :src="item.image" mode="aspectFill" :alt="item.title" lazy-load /></button>
+          </view>
+        </scroll-view>
+        <text class="profile-campaign-note">活动图片为演示，具体服务以详情页为准</text>
+
         <text v-if="error" class="form-error" role="alert">{{ error }}</text>
         <button class="sign-out" @click="logout"><text>退出登录</text></button>
       </template>
@@ -334,6 +349,11 @@ onBackPress(() => {
 .back-arrow { width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .page-title { font-size: 20px; font-weight: 750; letter-spacing: -.02em; }
 .profile-content { max-width: 540px; padding: 19px 16px 34px; margin: 0 auto; }
+.profile-campaign-scroll { width: 100%; white-space: nowrap; }
+.profile-campaign-list { display: flex; gap: 12px; width: max-content; padding: 2px 1px 8px; }
+.profile-page .profile-campaign { display: block; width: 236px; height: 236px; flex: 0 0 236px; padding: 0; overflow: hidden; border: 1px solid var(--ride-line); border-radius: 16px; background: var(--ride-surface); box-shadow: 0 5px 14px #24447b10; }
+.profile-campaign image { display: block; width: 100%; height: 100%; }
+.profile-campaign-note { display: block; margin: 3px 3px 0; color: var(--ride-muted); font-size: 11px; }
 .account-card { display: flex; align-items: center; gap: 12px; min-height: 105px; padding: 16px; border: 1px solid var(--ride-line); border-radius: 16px; background: var(--ride-surface); }
 .avatar { display: grid; flex: 0 0 auto; width: 52px; height: 52px; place-items: center; border-radius: 15px; font-size: 22px; font-weight: 740; }
 .avatar-blue { color: var(--ride-on-primary); background: var(--ride-primary); }

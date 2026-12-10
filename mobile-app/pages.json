@@ -122,6 +122,14 @@
       }
     },
     {
+      "path": "pages/campaign/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "活动详情",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/guide/index",
       "style": {
         "navigationStyle": "custom",

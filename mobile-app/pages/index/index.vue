@@ -5,6 +5,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { getDemoSession, switchDemoRole } from '../../services/demo-auth.js'
 import { demoOrder as order, isTripInProgress } from '../../services/demo-ride.js'
 import { bookingAddressUrl, defaultPickupId, destinationPlaces, passengerOrderUrl, pickupPlaces, refreshDemoRideOrders, rideModes } from '../../services/demo-booking.js'
+import { campaignsFor, campaignUrl } from '../../services/demo-campaigns.js'
 
 const defaultPickup = pickupPlaces.find((place) => place.id === defaultPickupId)
 const suggestedPlace = destinationPlaces[0]
@@ -13,6 +14,10 @@ const role = ref('passenger')
 const assistantOpen = ref(false)
 const assistantQuery = ref('')
 const assistantError = ref('')
+const entryCampaigns = campaignsFor('entry')
+const entryCampaign = ref(entryCampaigns[0])
+const homeCampaigns = campaignsFor('home')
+const campaignOpen = ref(false)
 
 const pickup = computed(() => order.value?.pickup ?? defaultPickup.name)
 const shownPlace = computed(() => order.value?.place)
@@ -36,6 +41,16 @@ onShow(() => {
   refreshDemoRideOrders()
   uni.hideTabBar({ animation: false })
   if (roleChanged && role.value === 'driver') openDriverWorkbench()
+  if (role.value === 'passenger' && !order.value) {
+    const lastShown = Number(uni.getStorageSync('demo-campaign-entry-shown-at') || 0)
+    campaignOpen.value = Date.now() - lastShown > 24 * 60 * 60 * 1000
+    if (campaignOpen.value) {
+      const shownCount = Number(uni.getStorageSync('demo-campaign-entry-shown-count') || 0)
+      entryCampaign.value = entryCampaigns[shownCount % entryCampaigns.length]
+      uni.setStorageSync('demo-campaign-entry-shown-count', shownCount + 1)
+      uni.setStorageSync('demo-campaign-entry-shown-at', Date.now())
+    }
+  } else campaignOpen.value = false
 })
 
 function changeRole(nextRole) {
@@ -99,6 +114,13 @@ function openRideUtility(url, success) {
 
 function viewCurrentOrder() {
   if (order.value) openRideUtility(passengerOrderUrl(order.value))
+}
+
+function closeCampaign() { campaignOpen.value = false }
+
+function openCampaign(item) {
+  closeCampaign()
+  openRideUtility(campaignUrl(item.id))
 }
 
 function openDriverWorkbench() {
@@ -206,6 +228,19 @@ function openDriverWorkbench() {
         </view>
       </view>
     </view>
+    <view v-if="role === 'passenger' && !order" class="campaign-feed">
+      <view class="campaign-heading"><text class="campaign-title">发现更多出行服务</text><text class="campaign-subtitle">活动与服务预览</text></view>
+      <button v-for="item in homeCampaigns" :key="item.id" class="campaign-banner" :aria-label="item.title" @click="openCampaign(item)">
+        <image :src="item.image" mode="widthFix" :alt="item.title" lazy-load />
+      </button>
+    </view>
+    <view v-if="campaignOpen" class="campaign-overlay" @click="closeCampaign">
+      <view class="campaign-dialog" role="dialog" aria-modal="true" :aria-label="entryCampaign.title" @click.stop>
+        <button class="campaign-dismiss" aria-label="关闭活动" @click="closeCampaign">×</button>
+        <button class="campaign-entry-art" :aria-label="'查看' + entryCampaign.title" @click="openCampaign(entryCampaign)"><image :src="entryCampaign.image" mode="widthFix" /></button>
+        <text class="campaign-demo-note">活动内容为演示，详情以页面说明为准</text>
+      </view>
+    </view>
     <RideTabBar active="home" />
   </view>
 </template>
@@ -303,6 +338,19 @@ function openDriverWorkbench() {
 .trip-summary { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; padding: 14px; border: 1px solid var(--ride-line); border-radius: 10px; background: var(--ride-soft); }
 .summary-pickup, .summary-meta { color: var(--ride-muted); font-size: 13px; }
 .summary-destination { font-size: 19px; font-weight: 720; }
+.campaign-feed { max-width: 1220px; width: 100%; margin: 0 auto; padding: 24px 17px 32px; box-sizing: border-box; }
+.campaign-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 2px 13px; }
+.campaign-title { font-size: 17px; font-weight: 740; }
+.campaign-subtitle { font-size: 12px; color: var(--ride-muted); }
+.screen .campaign-banner { display: block; width: 100%; padding: 0; margin: 0 0 13px; overflow: hidden; border: 1px solid var(--ride-line); border-radius: 15px; background: var(--ride-surface); line-height: 0; box-shadow: 0 6px 18px #24447b0d; }
+.campaign-banner image { display: block; width: 100%; }
+.campaign-overlay { position: fixed; z-index: 30; inset: 0; display: flex; align-items: center; justify-content: center; padding: 26px; background: #101a36a8; }
+.campaign-dialog { position: relative; width: min(100%, 350px); }
+.screen .campaign-dismiss { position: absolute; z-index: 1; right: -10px; top: -12px; display: grid; width: 36px; height: 36px; padding: 0; place-items: center; border-radius: 50%; background: var(--ride-surface); color: var(--ride-ink); text-align: center; font-size: 27px; line-height: 1; box-shadow: 0 4px 12px #101a3640; }
+.screen .campaign-entry-art { display: block; width: 100%; padding: 0; overflow: hidden; border-radius: 20px; background: var(--ride-surface); line-height: 0; }
+.campaign-entry-art image { display: block; width: 100%; }
+.campaign-demo-note { display: block; margin-top: 12px; color: #f7f9ff; text-align: center; font-size: 11px; }
+/* #ifndef H5 */
 @media (min-width: 800px) {
   .header-inner { min-height: 70px; padding: 10px 30px; }
   .workspace { grid-template-columns: minmax(330px, 435px) minmax(0, 1fr); gap: 22px; align-items: stretch; padding: 26px 30px 32px; }
@@ -316,6 +364,7 @@ function openDriverWorkbench() {
   .map-label { font-size: 12px; }
   .title { font-size: 30px; }
 }
+/* #endif */
 @media (max-width: 359px) {
   .header-inner { gap: 8px; padding-inline: 12px; }
   .role-button { min-width: 44px; }
